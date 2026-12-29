@@ -124,6 +124,7 @@ type Engine struct {
 type named struct {
 	definitions  []*node
 	hasFunctions bool
+	shape        func() *shape
 }
 
 // New compiles the schemas and the predefined queries, and returns an error if they are invalid
@@ -173,7 +174,9 @@ func (engine *Engine) load(name, source string) (map[string]*named, error) {
 	for _, n := range r.definitions {
 		switch n.kind {
 		case nodeSelect:
-			result[n.name] = &named{n.definitions, containsFunction(r.definitions, nil)}
+			result[n.name] = &named{n.definitions, containsFunction(r.definitions, nil), sync.OnceValue(func() *shape {
+				return new(fieldChecker).readBlock(n.definitions, nil, nil)
+			})}
 		default:
 			return nil, fmt.Errorf("Invalid %s: each definition must be like name { ... }", name)
 		}
@@ -302,6 +305,9 @@ func (engine *Engine) Compile(query string, opts ...Option) (*Query, error) {
 		return nil, err
 	}
 	result.usage = sync.OnceValue(result.readUsage)
+	result.unknownFields = sync.OnceValue(func() []string {
+		return readUnknownFields(result.schema, result.query, result.compiled.root.definitions)
+	})
 	return result, nil
 }
 
@@ -336,6 +342,8 @@ type Query struct {
 	query     *named
 	variables map[string]any
 	usage     func() usage
+	// messages of UnknownFields
+	unknownFields func() []string
 }
 
 // readUsage goes from the query of the client to the schema, the opposite order of the data: each one
@@ -357,6 +365,11 @@ func (q *Query) readUsage() usage {
 func (q *Query) Includes(path ...string) bool {
 	return q.usage().index.includes(path)
 }
+
+// UnknownFields has a message for each field of the query that the schema doesn't have, with the available
+// ones. They are null in the result, so an agent could think that there is no data. It doesn't need the
+// data, and it can't check what a schema has with "..."
+func (q *Query) UnknownFields() []string { return q.unknownFields() }
 
 // Apply returns the selected fields of a map or a struct in an *Object, or a []any with them if it's a
 // list. Without a query or a schema it returns the same input. The input isn't modified,

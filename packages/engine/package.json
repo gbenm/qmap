@@ -1,6 +1,6 @@
 {
   "name": "@qmap/engine",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Let the clients of a REST API choose the fields of the response",
   "author": "Josué Galeano",
   "license": "MIT",

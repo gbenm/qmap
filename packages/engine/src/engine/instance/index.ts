@@ -7,6 +7,7 @@ import { CacheMissError } from "./errors"
 import { includes, apply } from "./features"
 import { QMapExecutors, QMapOptions } from "./types"
 import { createUsageReader } from "./usage"
+import { readUnknownFields } from "./unknownFields"
 import { findQuery, findSchema, findUnknownFunctions } from "./utils"
 
 export { QMap } from "./types"
@@ -48,7 +49,12 @@ export function qmap(this: QMapContext<any, any>, target: Nullable<string>, opti
     root, context: this, query, schema, errors, variables: options?.variables, getUsage: createUsageReader(root, query, schema)
   }
 
+  let unknownFields: string[] | undefined
+
   return {
+    get unknownFields() {
+      return unknownFields ??= errors.length > 0 ? [] : readUnknownFields(schema, query, root.def.definitions)
+    },
     apply: apply.bind(context) as any,
     includes: includes.bind(context),
     errors: errors.length > 0 ? errors : undefined,

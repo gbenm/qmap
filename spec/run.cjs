@@ -8,8 +8,8 @@ const functions = {
   isNull: (value) => value === null
 }
 
-/** Runs a case, the result has "output" or "error" and the answers of "includes" */
-exports.run = (createQmap, { query, input, schemas, queries, schema, variables, limits, includes }) => {
+/** Runs a case, the result has "output" or "error", the answers of "includes" and the "unknownFields" */
+exports.run = (createQmap, { query, input, schemas, queries, schema, variables, limits, includes, unknownFields }) => {
   try {
     const executors = createQmap({ functions, schemas, queries, limits })(query, { schema, variables })
 
@@ -21,6 +21,10 @@ exports.run = (createQmap, { query, input, schemas, queries, schema, variables, 
 
     if (includes) {
       result.includes = Object.fromEntries(Object.keys(includes).map(path => [path, executors.includes(path.split("."))]))
+    }
+
+    if (unknownFields) {
+      result.unknownFields = executors.unknownFields
     }
 
     return result

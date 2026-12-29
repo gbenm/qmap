@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,7 @@ type specCase struct {
 	Variables                     map[string]any
 	Limits                        Limits
 	Includes                      map[string]bool
+	UnknownFields                 []string
 }
 
 // the same functions of spec/run.cjs
@@ -47,10 +49,10 @@ var specFunctions = map[string]Function{
 	"isNull": func(args ...any) (any, error) { return args[0] == nil, nil },
 }
 
-func (c specCase) run() (output any, includes map[string]bool, err error) {
+func (c specCase) run() (output any, includes map[string]bool, unknownFields []string, err error) {
 	engine, err := New(Config{Functions: specFunctions, Schemas: c.Schemas, Queries: c.Queries, Limits: c.Limits})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	options := []Option{WithVariables(c.Variables)}
@@ -60,7 +62,7 @@ func (c specCase) run() (output any, includes map[string]bool, err error) {
 
 	query, err := engine.Compile(c.Query, options...)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	for path := range c.Includes {
@@ -71,7 +73,7 @@ func (c specCase) run() (output any, includes map[string]bool, err error) {
 	}
 
 	output, err = query.Apply(c.Input)
-	return output, includes, err
+	return output, includes, query.UnknownFields(), err
 }
 
 func TestSpec(t *testing.T) {
@@ -89,7 +91,7 @@ func TestSpec(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
-			output, includes, err := c.run()
+			output, includes, unknownFields, err := c.run()
 
 			if c.Error != nil {
 				if err == nil || err.Error() != *c.Error {
@@ -106,6 +108,9 @@ func TestSpec(t *testing.T) {
 			}
 			if !reflect.DeepEqual(includes, c.Includes) {
 				t.Errorf("includes\nexpected %v\nreceived %v", c.Includes, includes)
+			}
+			if c.UnknownFields != nil && !slices.Equal(unknownFields, c.UnknownFields) {
+				t.Errorf("unknown fields\nexpected %q\nreceived %q", c.UnknownFields, unknownFields)
 			}
 		})
 	}

@@ -3,7 +3,8 @@
  *   node spec/fuzz.cjs [seed] [cases]
  *
  * 1. `includes` is safe: if it says that a field isn't needed, removing it doesn't change the result
- * 2. both engines do the same: the Go tests run the same queries with the results of TypeScript
+ * 2. `unknownFields` is true: what the schema returns doesn't have those fields
+ * 3. both engines do the same: the Go tests run the same queries with the results of TypeScript
  */
 const { spawnSync } = require("child_process")
 const fs = require("fs")
@@ -78,6 +79,7 @@ function createCase(index) {
     name: `#${index}`,
     query: random(8) ? query : mutate(query),
     input: random(12) ? object(2) : [object(1), null, object(1)],
+    unknownFields: [],
     variables: { text: "var", list: [1, null, "z"] },
     limits: pick([{}, {}, {}, { maxNodes: 12 }, { maxDepth: 3 }, { maxOperations: 25 }, { maxLength: 60 }]),
     ...steps & 1 ? { queries: `{ q { ${list(2)} } }` } : {},
@@ -105,13 +107,20 @@ function remove(target, [key, ...rest]) {
   return rest.length === 0 ? others : { ...others, [key]: remove(field, rest) }
 }
 
+function hasValue(target, [key, ...rest]) {
+  if (Array.isArray(target)) {
+    return target.some(item => hasValue(item, [key, ...rest]))
+  }
+  return key === undefined ? target !== null && target !== undefined : Boolean(target) && typeof target === "object" && hasValue(target[key], rest)
+}
+
 /** a missing field and null are the same */
 const canonical = target => JSON.stringify(target, (_, field) => field && typeof field === "object" && !Array.isArray(field)
   ? Object.fromEntries(Object.entries(field).filter(([, v]) => v !== null && v !== undefined).sort(([a], [b]) => a < b ? -1 : 1))
   : field ?? null)
 
 const cases = []
-const stats = { seed, queries: count, results: 0, errors: 0, notNeeded: 0, needed: 0, neededWithoutEffect: 0 }
+const stats = { seed, queries: count, results: 0, errors: 0, notNeeded: 0, needed: 0, neededWithoutEffect: 0, unknownFields: 0 }
 const failures = []
 
 for (let i = 0; i < count; i++) {
@@ -121,18 +130,31 @@ for (let i = 0; i < count; i++) {
     test.includes = Object.fromEntries(paths.map(path => [path.join("."), null]))
   }
 
-  const { error, output, includes } = run(createQmap, test)
+  const { error, output, includes, unknownFields } = run(createQmap, test)
 
   if (error !== undefined) {
     stats.errors++
     delete test.includes
+    delete test.unknownFields
     cases.push({ ...test, error })
     continue
   }
 
   stats.results++
   if (JSON.stringify(output).length < 20_000) {
-    cases.push({ ...test, output, includes })
+    cases.push({ ...test, output, includes, unknownFields })
+  }
+
+  // "%{}" reads the result, not what the schema returns
+  if (test.schemas && !test.queries && !test.query.includes("%")) {
+    const { output: available } = run(createQmap, { ...test, limits: {}, query: "" })
+
+    for (const message of unknownFields) {
+      stats.unknownFields++
+      if (hasValue(available, message.split(" doesn't exist")[0].split("."))) {
+        failures.push({ message, query: test.query, schemas: test.schemas })
+      }
+    }
   }
 
   // with "#{}" the client says what it needs, even if the result has more
@@ -161,7 +183,7 @@ console.log(stats)
 
 if (failures.length > 0) {
   failures.sort((a, b) => JSON.stringify(a).length - JSON.stringify(b).length)
-  console.error(`includes said that a needed field isn't needed (${failures.length}):`, failures.slice(0, 5))
+  console.error(`wrong answers of includes or unknownFields (${failures.length}):`, failures.slice(0, 5))
   process.exitCode = 1
 }
 
