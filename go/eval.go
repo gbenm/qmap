@@ -6,7 +6,7 @@ import (
 )
 
 type execution struct {
-	functions *QMap
+	functions *Engine
 	variables map[string]any
 	// input that "&." reads, it's the current result inside %{}
 	global     any
@@ -161,7 +161,7 @@ func (e *execution) call(n *node, target any, result map[string]any) (any, error
 	return e.selectItems(n.definitions, normalize(value))
 }
 
-func (e *execution) callItems(n *node, fn Func, args []any) (any, error) {
+func (e *execution) callItems(n *node, fn Function, args []any) (any, error) {
 	call := func(args []any) (any, error) {
 		value, err := fn(args...)
 		if err != nil {

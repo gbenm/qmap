@@ -3,7 +3,7 @@
 // Usage: yarn build && node docs/tools/demos.cjs
 const fs = require("node:fs")
 const path = require("node:path")
-const { qmapCreator } = require("../../packages/engine/dist/engine")
+const { createQmap } = require("../../packages/engine/dist/engine")
 
 const SECONDS = 4
 const LINE = 21
@@ -15,13 +15,13 @@ const functions = { currency: cents => `$${(cents / 100).toFixed(2)}` }
 const json = value => JSON.stringify(value, null, 2).split("\n")
 const bytes = value => `${Buffer.byteLength(JSON.stringify(value))} B`
 
-const select = qmapCreator({ functions })
+const select = createQmap({ functions })
 const selectStep = (title, query) => {
   const result = select(query.join("\n")).apply(product)
   return { title, left: query, right: json(result), status: [bytes(result), "ok"] }
 }
 
-const schemas = qmapCreator({ schemas: "{ admin { ... }, client { name, price_cents } }" })
+const schemas = createQmap({ schemas: "{ admin { ... }, client { name, price_cents } }" })
 const pricing = ["{", "  name,", "  price_cents,", "  cost_cents", "}"]
 const schemaStep = (schema) => {
   const left = [...pricing, "", `schema: "${schema}"`]

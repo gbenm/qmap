@@ -31,7 +31,7 @@ function getQueriesByName(source: string, { definitions, functions }: RootDefini
   return queries
 }
 
-export function qmapCreator<Pctx extends QMapContext<any, any> | undefined, Fns extends QMapFunctions>(descriptor?: QMapDescriptor<Pctx, Fns>): QMap<Pctx, Fns> {
+export function createQmap<Pctx extends QMapContext<any, any> | undefined, Fns extends QMapFunctions>(descriptor?: QMapDescriptor<Pctx, Fns>): QMap<Pctx, Fns> {
   const context: QMapContext<Pctx, Fns> = {
     extends: descriptor?.extends as Pctx,
     functions: descriptor?.functions ?? {} as Fns,

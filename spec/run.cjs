@@ -9,9 +9,9 @@ const functions = {
 }
 
 /** Runs a case, the result has "output" or "error" and the answers of "includes" */
-exports.run = (qmapCreator, { query, input, schemas, queries, schema, variables, limits, includes }) => {
+exports.run = (createQmap, { query, input, schemas, queries, schema, variables, limits, includes }) => {
   try {
-    const executors = qmapCreator({ functions, schemas, queries, limits })(query, { schema, variables })
+    const executors = createQmap({ functions, schemas, queries, limits })(query, { schema, variables })
 
     if (executors.errors) {
       return { error: executors.errors.join("; ") }

@@ -122,7 +122,7 @@ type parser struct {
 
 func parse(source string, limits Limits) (result root, err error) {
 	if exceeds(length(source), limits.MaxLength) {
-		return result, &QueryError{fmt.Sprintf("the query exceeds the maximum length (%d)", limits.MaxLength)}
+		return result, &QueryError{[]string{fmt.Sprintf("the query exceeds the maximum length (%d)", limits.MaxLength)}}
 	}
 
 	tokens, err := tokenize(source)
@@ -228,7 +228,7 @@ func (p *parser) fail(expected string) {
 
 func (p *parser) failName(format string, args ...any) {
 	if p.nameError == nil {
-		p.nameError = &QueryError{fmt.Sprintf(format, args...)}
+		p.nameError = &QueryError{[]string{fmt.Sprintf(format, args...)}}
 	}
 }
 
@@ -486,10 +486,10 @@ func checkLimits(r root, limits Limits) error {
 				continue
 			}
 			if count++; exceeds(count, limits.MaxNodes) {
-				return &QueryError{fmt.Sprintf(nodesMessage, limits.MaxNodes)}
+				return &QueryError{[]string{fmt.Sprintf(nodesMessage, limits.MaxNodes)}}
 			}
 			if exceeds(depth, limits.MaxDepth) {
-				return &QueryError{fmt.Sprintf("the query exceeds the maximum depth (%d)", limits.MaxDepth)}
+				return &QueryError{[]string{fmt.Sprintf("the query exceeds the maximum depth (%d)", limits.MaxDepth)}}
 			}
 			children := [][]*node{n.definitions, n.indexDefinitions, n.args}
 			if n.child != nil {

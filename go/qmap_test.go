@@ -40,18 +40,18 @@ func sample() product {
 	}
 }
 
-func mustNew(t testing.TB, config Config) *QMap {
+func mustNew(t testing.TB, config Config) *Engine {
 	t.Helper()
-	q, err := New(config)
+	engine, err := New(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return q
+	return engine
 }
 
-func applyJSON(t testing.TB, q *QMap, query string, target any, options ...Option) string {
+func applyJSON(t testing.TB, engine *Engine, query string, target any, options ...Option) string {
 	t.Helper()
-	compiled, err := q.Compile(query, options...)
+	compiled, err := engine.Compile(query, options...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func applyJSON(t testing.TB, q *QMap, query string, target any, options ...Optio
 }
 
 func TestStructs(t *testing.T) {
-	q := mustNew(t, Config{})
+	engine := mustNew(t, Config{})
 
 	for query, expected := range map[string]string{
 		"{ id, name, price }":                           `{"id":1,"name":"pencil","price":0}`,
@@ -81,34 +81,37 @@ func TestStructs(t *testing.T) {
 	} {
 		target := sample()
 		for _, target := range []any{target, &target} {
-			if result := applyJSON(t, q, query, target); result != expected {
+			if result := applyJSON(t, engine, query, target); result != expected {
 				t.Errorf("%s\nexpected %s\nreceived %s", query, expected, result)
 			}
 		}
 	}
 
-	if result := applyJSON(t, q, "{ id }", []product{sample()}); result != `[{"id":1}]` {
+	if result := applyJSON(t, engine, "{ id }", []product{sample()}); result != `[{"id":1}]` {
 		t.Error(result)
 	}
-	if result := applyJSON(t, q, "{ id }", (*product)(nil)); result != "null" {
+	if result := applyJSON(t, engine, "{ id }", (*product)(nil)); result != "null" {
 		t.Error(result)
 	}
 }
 
 func TestErrorTypes(t *testing.T) {
-	q := mustNew(t, Config{Schemas: "{ user { id } }", Functions: map[string]Func{
+	engine := mustNew(t, Config{Schemas: "{ user { id } }", Functions: map[string]Function{
 		"fail": func(...any) (any, error) { return nil, errors.New("boom") },
 	}})
 
 	var queryError *QueryError
-	if _, err := q.Compile("{ id"); !errors.As(err, &queryError) {
+	if _, err := engine.Compile("{ id"); !errors.As(err, &queryError) {
 		t.Errorf("expected a QueryError, received %v", err)
 	}
-	if _, err := q.Compile("{ id }", WithSchema("admin")); !errors.Is(err, ErrSchemaNotFound) || errors.As(err, &queryError) {
+	if _, err := engine.Compile("{ one(id), two(id) }"); !errors.As(err, &queryError) || len(queryError.Errors) != 2 {
+		t.Errorf("expected an error for each function, received %v", err)
+	}
+	if _, err := engine.Compile("{ id }", WithSchema("admin")); !errors.Is(err, ErrSchemaNotFound) || errors.As(err, &queryError) {
 		t.Errorf("expected ErrSchemaNotFound, received %v", err)
 	}
 
-	compiled, err := q.Compile("{ fail(id) }")
+	compiled, err := engine.Compile("{ fail(id) }")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +123,7 @@ func TestErrorTypes(t *testing.T) {
 func TestExtends(t *testing.T) {
 	upper := specFunctions["upperCase"]
 	parent := mustNew(t, Config{
-		Functions: map[string]Func{"upperCase": upper}, Schemas: "{ user { id, name } }",
+		Functions: map[string]Function{"upperCase": upper}, Schemas: "{ user { id, name } }",
 		Queries: "{ short { name } }", DefaultSchema: "user", Limits: Limits{MaxNodes: 2},
 	})
 	child := mustNew(t, Config{Extends: parent, Schemas: "{ admin { ... } }"})
@@ -141,37 +144,37 @@ type mapCache struct {
 	hits int
 }
 
-func (c *mapCache) Get(query string) (*Compiled, bool) {
+func (c *mapCache) Get(query string) (*CompiledQuery, bool) {
 	value, found := c.Load(query)
 	if !found {
 		return nil, false
 	}
 	c.hits++
-	return value.(*Compiled), true
+	return value.(*CompiledQuery), true
 }
 
-func (c *mapCache) Set(query string, compiled *Compiled) { c.Store(query, compiled) }
+func (c *mapCache) Set(query string, compiled *CompiledQuery) { c.Store(query, compiled) }
 
 func TestCache(t *testing.T) {
 	cache := &mapCache{}
-	q := mustNew(t, Config{Cache: cache})
+	engine := mustNew(t, Config{Cache: cache})
 
-	if _, err := q.Compile("{ id }", WithMode(OnlyCache)); !errors.Is(err, ErrCacheMiss) {
+	if _, err := engine.Compile("{ id }", WithMode(ModeOnlyCache)); !errors.Is(err, ErrCacheMiss) {
 		t.Errorf("expected ErrCacheMiss, received %v", err)
 	}
 	for range 3 {
-		if result := applyJSON(t, q, "{ id }", sample()); result != `{"id":1}` {
+		if result := applyJSON(t, engine, "{ id }", sample()); result != `{"id":1}` {
 			t.Error(result)
 		}
 	}
 	if cache.hits != 2 {
 		t.Errorf("expected 2 hits, received %d", cache.hits)
 	}
-	applyJSON(t, q, "{ id }", sample(), WithMode(OnlyCompile))
+	applyJSON(t, engine, "{ id }", sample(), WithMode(ModeAlwaysCompile))
 	if cache.hits != 2 {
-		t.Error("OnlyCompile must not read the cache")
+		t.Error("ModeAlwaysCompile must not read the cache")
 	}
-	q.Compile("{ id")
+	engine.Compile("{ id")
 	if _, found := cache.Get("{ id"); found {
 		t.Error("the invalid queries must not be cached")
 	}

@@ -20,7 +20,7 @@ type specCase struct {
 }
 
 // the same functions of spec/run.cjs
-var specFunctions = map[string]Func{
+var specFunctions = map[string]Function{
 	"upperCase": func(args ...any) (any, error) {
 		return strings.ToUpper(args[0].(string)), nil
 	},
@@ -48,7 +48,7 @@ var specFunctions = map[string]Func{
 }
 
 func (c specCase) run() (output any, includes map[string]bool, err error) {
-	q, err := New(Config{Functions: specFunctions, Schemas: c.Schemas, Queries: c.Queries, Limits: c.Limits})
+	engine, err := New(Config{Functions: specFunctions, Schemas: c.Schemas, Queries: c.Queries, Limits: c.Limits})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -58,7 +58,7 @@ func (c specCase) run() (output any, includes map[string]bool, err error) {
 		options = append(options, WithSchema(*c.Schema))
 	}
 
-	query, err := q.Compile(c.Query, options...)
+	query, err := engine.Compile(c.Query, options...)
 	if err != nil {
 		return nil, nil, err
 	}

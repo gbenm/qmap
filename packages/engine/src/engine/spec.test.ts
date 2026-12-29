@@ -1,6 +1,6 @@
 import fs from "fs"
 import path from "path"
-import { qmapCreator } from "."
+import { createQmap } from "."
 
 const spec = path.join(__dirname, "../../../../spec")
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -9,7 +9,7 @@ const cases: any[] = JSON.parse(fs.readFileSync(path.join(spec, "cases.json"), "
 
 test.each(cases.map(test => [test.name, test]))("%s", (_, test) => {
   const { output, error, includes } = test
-  expect(run(qmapCreator, test)).toEqual({
+  expect(run(createQmap, test)).toEqual({
     ...(error === undefined ? { output } : { error }),
     ...(includes && { includes })
   })

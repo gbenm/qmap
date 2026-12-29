@@ -12,7 +12,7 @@ export interface QMapFunctions {
   [key: string]: QMapFunction
 }
 
-export type OperateMode = "only-cache" | "normal" | "compiler"
+export type OperateMode = "only-cache" | "normal" | "always-compile"
 
 export interface QMapLimits extends QueryLimits {
   /** fields that `apply` can write, it bounds the queries that multiply the data with `&` */

@@ -10,7 +10,7 @@ const fs = require("fs")
 const os = require("os")
 const path = require("path")
 const { run } = require("./run.cjs")
-const { qmapCreator } = require("../packages/engine/dist/engine")
+const { createQmap } = require("../packages/engine/dist/engine")
 
 const seed = Number(process.argv[2] ?? 1)
 const count = Number(process.argv[3] ?? 10_000)
@@ -121,7 +121,7 @@ for (let i = 0; i < count; i++) {
     test.includes = Object.fromEntries(paths.map(path => [path.join("."), null]))
   }
 
-  const { error, output, includes } = run(qmapCreator, test)
+  const { error, output, includes } = run(createQmap, test)
 
   if (error !== undefined) {
     stats.errors++
@@ -142,7 +142,7 @@ for (let i = 0; i < count; i++) {
 
   const expected = canonical(output)
   for (const path of paths) {
-    const result = run(qmapCreator, { ...test, limits: {}, includes: undefined, input: remove(test.input, path) })
+    const result = run(createQmap, { ...test, limits: {}, includes: undefined, input: remove(test.input, path) })
     const isSame = canonical(result.output) === expected
 
     if (includes[path.join(".")]) {

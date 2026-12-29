@@ -208,7 +208,7 @@ func errorAt(source string, position int, message string) error {
 	before := source[:position]
 	line := strings.Count(before, "\n") + 1
 	column := length(before[strings.LastIndexByte(before, '\n')+1:])
-	return &QueryError{fmt.Sprintf("line %d, col %d: %s", line, column, message)}
+	return &QueryError{[]string{fmt.Sprintf("line %d, col %d: %s", line, column, message)}}
 }
 
 func quote(text string) string {

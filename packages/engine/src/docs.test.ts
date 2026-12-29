@@ -1,5 +1,5 @@
 import { compile } from "@qmap/compiler"
-import { qmapCreator } from "@qmap/engine"
+import { createQmap } from "@qmap/engine"
 import { readdirSync, readFileSync, statSync } from "fs"
 import { join } from "path"
 
@@ -35,7 +35,7 @@ test("the examples of llms.txt have the right result", () => {
   const input = JSON.parse(/^Input: (.*)$/m.exec(text)?.[1] as string)
   const examples = [...text.matchAll(/^\| [^|]+ \| `(.+)` \| (\{.+\}) \|$/gm)]
 
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     functions: {
       currency: (cents: number) => `$${(cents / 100).toFixed(2)}`,
       upperCase: (value: string) => value.toUpperCase(),

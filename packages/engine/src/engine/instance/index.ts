@@ -17,7 +17,7 @@ export function qmap(this: QMapContext<any, any>, target: Nullable<string>, opti
 
   const mode = options?.mode ?? this.mode
 
-  if (target && this.cache && mode !== "compiler") {
+  if (target && this.cache && mode !== "always-compile") {
     root = this.cache.lookup(target) as any
 
     if (!root && mode === "only-cache") {
@@ -30,7 +30,7 @@ export function qmap(this: QMapContext<any, any>, target: Nullable<string>, opti
   }
 
   if (!root) {
-    root = createDefinitionsTree(compile(target, { ignoreIndex: options?.ignoreIndex ?? false, limits: this.limits }))
+    root = createDefinitionsTree(compile(target, { limits: this.limits }))
     if (this.cache && target && root.def.errors.length === 0) {
       if (this.cache.hasKey(target)) {
         this.cache.update(target, root)
@@ -45,7 +45,7 @@ export function qmap(this: QMapContext<any, any>, target: Nullable<string>, opti
   const schema = findSchema(this, options?.schema ?? this.defaultSchema)
 
   const context = {
-    root, context: this, query, schema, errors, variables: options?.variables, getUsage: createUsageReader(root, query)
+    root, context: this, query, schema, errors, variables: options?.variables, getUsage: createUsageReader(root, query, schema)
   }
 
   return {
