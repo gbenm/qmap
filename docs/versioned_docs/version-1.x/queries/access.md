@@ -2,8 +2,7 @@
 sidebar_position: 2
 ---
 # Access
-Permite aplanar el JSON, también puede ser útil para usarse
-con las funciones.
+Makes the JSON flatter. It's also useful with the functions.
 ```javascript
 const query = `{
     product.name,
@@ -11,7 +10,7 @@ const query = `{
         id, name
     }
 }`
-// el resultado será
+// the result is
 const result = {
     product_name: "...",
     transaction_provider: {
@@ -20,11 +19,10 @@ const result = {
     }
 }
 ```
-- Admite cualquier nivel de acceso
-- El nombre por defecto es la concatenación de
-los valores separados por punto.
-- Se permite utilizar las claves con comillas (`""`)
-- Funciona en arrays, e.g.
+- It accepts any level of access.
+- The default name joins the names separated by a dot.
+- The keys can have quotes (`""`).
+- It works with arrays, e.g.
 ```javascript
 const input = {
     products: [
@@ -43,16 +41,14 @@ const query = `{
     transaction.providers.id
 }`
 
-// el resultado será
+// the result is
 const result = {
     products_name: [ 'pencil', 'paper' ],
     transaction_providers_id: [ 1 ]
 }
 ```
 
-Cualquier clave puede referirse a un arreglo y no se restringe
-la cantidad de arreglos admitidos, tenga cuidado de no resultar
-con arreglo de arreglos, si esto no es lo que necesita.
+Any key can be an array, and there is no limit of arrays. Be careful if you don't want an array of arrays.
 
 ```javascript
 const input = {
@@ -67,8 +63,7 @@ const query = `{
 }` // { result: [ [ 10, 15 ], [ 20, 25 ] ] }
 ```
 
-Tampoco requiere que los datos sean del mismo tipo
-(por favor, no se asuste xD):
+The data doesn't need to have the same type either (please, don't be scared xD):
 
 ```javascript
 const input = {

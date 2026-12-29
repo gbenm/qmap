@@ -8,12 +8,12 @@ const query = `{
     ...
 }`
 ```
-Este operador copia todos los valores del JSON de
-entrada al resultado. Es de utilidad cuándo no se requiere filtrar
-información sino que modificar algunos valores.
+This operator copies all the values of the input to the result. It's useful when you don't want to filter the
+information, only to change some values.
 
 ```javascript
 const query = `{
     ...,
     upperCase(name)
 }`
+```

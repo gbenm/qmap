@@ -4,8 +4,8 @@ sidebar_position: 3
 
 # Index select
 
-## Notación
-En vez de colocar `{}` para envolver la selección se usa `#{}`.
+## Notation
+Use `#{}` instead of `{}` around the selection.
 ```javascript
 const query = `{
     product #{
@@ -17,10 +17,8 @@ const query = `{
 }`
 ```
 
-## Funcionamiento
-No ejecuta selección sobre el campo, es decir que es equivalente
-a no listar lo que se necesita, sin embargo, si modifica
-el índice.
+## How it works
+It doesn't select the fields, so the result is the same as not listing them, but it changes the index.
 
 ```javascript
 const query1 = `{
@@ -40,15 +38,14 @@ const query3 = `{
 }`
 ```
 
-Si se ejecuta `apply`, el resultado de `query1` y `query2` es
-exactamente el mismo, mientras que si se usa `includes` la `query1`
-dará los mismos resultados que la `query3`.
+With `apply`, the result of `query1` and `query2` is exactly the same. With `includes`, `query1` gives the same results as
+`query3`.
 
-## Funciona con:
-`access` y `select` utilizando la misma notación
+## Works with:
+`access` and `select`, with the same notation.
 
-## Ejemplo
-### Datos
+## Example
+### Data
 ```javascript
 const input = {
     products: [
@@ -71,16 +68,14 @@ const executors = qmap(`{
 }`)
 ```
 
-### Resultado
+### Result
 ```javascript
 const result = executors.apply(input)
 // result == input
 ```
 
-### El índice
-El cambio se obtiene en esta parte, consultar si se
-encuentra name, será verdadero, mientras que cualquier otro
-campo dará un resultado `false`.
+### The index
+This is what changes: `name` is included, and any other field gives `false`.
 ```javascript
 executors.includes(["products", "name"]) // true
 executors.includes(["products", "id"]) // false

@@ -2,8 +2,7 @@
 sidebar_position: 12
 ---
 # Spread
-Este operador no provoca cambios en el JSON, sólo tiene
-el objetivo de reutilizar declaraciones.
+This operator doesn't change the JSON, it only reuses declarations.
 
 ```javascript
 const query = `{
@@ -23,7 +22,7 @@ const query = `{
     }
 }`
 ```
-Sería lo mismo que tener
+It's the same as:
 ```javascript
 const query = `{
     user {
@@ -47,11 +46,8 @@ const query = `{
 }`
 ```
 
-Se copia según el scope, por lo que en el caso de que
-exista un padre cercano con la dirección que se especificó
-y otra al inicio de la query, se copiará la más cercana,
-para especificar explicitamente que se parta desde la raíz
-de la consulta, utilice `&`.
+It copies according to the scope: if there is a near parent with that path and another one at the start of the query, it
+copies the nearest one. Use `&` to start from the root of the query.
 ```javascript
 const query = `{
     target { name },
@@ -65,7 +61,7 @@ const query = `{
     }
 }`
 ```
-Lo anterior es equivalente a:
+It's equivalent to:
 ```javascript
 const query = `{
     target { name },

@@ -59,8 +59,6 @@ describe ("over option", () => {
       }
     }, { over: ["data"] })
 
-    result
-
     expect(result).toEqual({
       data: {
         id: 3,

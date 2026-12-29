@@ -6,30 +6,30 @@ sidebar_position: 1
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Manipule JSONs y transforme los datos a su parecer.
+Manipulate JSON and transform the data as you want.
 
-## Características principales
-- [Selección](./queries/select) sobre los datos
+## Main features
+- [Select](./queries/select) the data
   ```javascript
   const query = `{
     id,
     name
-  }` // el resultado sólo incluye "id" y "name"
+  }` // the result only includes "id" and "name"
   ```
-- [Acceso](./queries/access) a campos internos (permite volver al JSON más plano)
+- [Access](./queries/access) to nested fields (makes the JSON flatter)
   ```javascript
   const query = `{
     product.name
   }`
-  // el resultado { product_name: "..." }
+  // the result is { product_name: "..." }
   ```
-- [Funciones](./queries/functions) personalizadas
+- Custom [functions](./queries/functions)
   ```javascript
   const query = `{
     upperCase(name)
-  }` // "upperCase" debe declararse
+  }` // "upperCase" must be declared
   ```
-- [Reutilización](./queries/spread) de declaraciones
+- [Reuse](./queries/spread) of declarations
   ```javascript
   const query = `{
     user {
@@ -41,40 +41,40 @@ Manipule JSONs y transforme los datos a su parecer.
     }
   }`
   ```
-- Niveles de Acceso ([schemas](./create-instance#schemas))
+- Access levels ([schemas](./create-instance#schemas))
   ```javascript
-  const query = `{ name, secrect }`
+  const query = `{ name, secret }`
   qmap(query, {
     schema: "master"
-  }) // el resultado final evitará que obtenga datos que no se permitan desde "master"
+  }) // the result doesn't include what "master" doesn't allow
   ```
-- [Queries](./create-instance#queries) preescritas
+- Predefined [queries](./create-instance#queries)
   ```javascript
   const query = `compact_product {
     id,
     name
-  }` // se aplica "compact_product" primero
+  }` // "compact_product" is applied first
   ```
-- [Renombrar](./queries/rename)
+- [Rename](./queries/rename)
   ```javascript
   const query = `{
     product: EXTRA_LARGE_KEY
   }`
   ```
-- Obtener todo, pero modificando ciertas cosas
-  - No es necesario que haga una selección de [todo](./queries/all)
-  - Puede [excluir](./queries/exclude) cuándo se haga más sencillo esta operación
+- Get everything, but change some things
+  - You don't need to select [everything](./queries/all) by hand
+  - You can [exclude](./queries/exclude) fields when it's simpler
     ```javascript
     const query = `{
       ...,
       !details
-    }` // el resultado incluye "todo" excepto "details"
+    }` // the result includes everything except "details"
     ```
 
 
 ## Getting Started
 
-### Instalación
+### Installation
 
 <Tabs>
   <TabItem value="npm" label="NPM">
@@ -95,13 +95,13 @@ Manipule JSONs y transforme los datos a su parecer.
 
 ### Quick start
 
-- Cree una instancia de `qmap`
+- Create an instance of `qmap`
   ```javascript
   import { qmapCreator } from "@qmap/engine"
 
   const qmap = qmapCreator()
   ```
-- Compile la `query`
+- Compile the `query`
   ```javascript
   const query = `{
     id, name
@@ -109,7 +109,7 @@ Manipule JSONs y transforme los datos a su parecer.
 
   const { apply } = qmap(query)
   ```
-- Ejecute la `query`
+- Run the `query`
   ```javascript
   const result = apply({
     id: 1,
@@ -120,8 +120,8 @@ Manipule JSONs y transforme los datos a su parecer.
   // result = { id: 1, name: "qmap" }
   ```
 
-## Siguiente pasos
+## Next steps
 
-- [Creación de instancias QMAP](./create-instance)
-- [La instancia](./instance)
-- [Queries disponibles](./category/queries)
+- [Create an instance](./create-instance)
+- [The instance](./instance)
+- [Available queries](./category/queries)

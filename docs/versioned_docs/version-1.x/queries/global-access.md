@@ -4,11 +4,10 @@ sidebar_position: 8
 
 # Global Access
 
-Permite realizar queries sobre el root del JSON de entrada, lo que
-ayuda a mover información del nivel superior a niveles más internos.
+Runs queries on the root of the input, to move information from the top level to the inner levels.
 
-## Notación
-Se antepone un `&.` y luego se procede igual que en [access](./access).
+## Notation
+Start with `&.` and continue like in [access](./access).
 
 ```javascript
 const query = `{
@@ -20,13 +19,13 @@ const query = `{
 }`
 ```
 
-## Válido en:
-- `select` y `access`
-- Cómo argumentos para `function`
+## Valid in:
+- `select` and `access`
+- arguments of a `function`
 - `rename`
 
-## Ejemplo
-Considerando lo siguiente:
+## Example
+With this input:
 
 ```javascript
 const input = {
@@ -42,7 +41,7 @@ const input = {
 }
 ```
 
-Aplicando esta query:
+And this query:
 
 ```javascript
 const query = `{
@@ -57,7 +56,7 @@ const query = `{
 }`
 ```
 
-Se obtiene esto:
+The result is:
 
 ```javascript
 const result = {
@@ -72,11 +71,9 @@ const result = {
 }
 ```
 
-### Por qué [new object query](./new-object)?
-Puede surgir la duda de porque no simplemente utilizar [select](./select)
-para nombrar la agrupación. No existe ninguna query basada en el campo `product`
-y en los datos de entrada tampoco existe esta clave, si se utiliza `select` el resultado
-será:
+### Why a [new object query](./new-object)?
+You may wonder why not use [select](./select) to name the group. The input doesn't have the key `product`, so with
+`select` the result would be:
 
 ```javascript
 const result = {
@@ -87,10 +84,8 @@ const result = {
 }
 ```
 
-Esto se debe a que como no existe ningún campo product en el cuál realizar la selección
-simplemente se devuelve `null` como lo acordado anteriormente.
+There is no field `product` to select from, so the value is `null`.
 
 :::note
-Otro problema sobre utilizar la selección es que estará agregando campos al índice, que
-no debería tener.
+Another problem of using select is that it adds to the index fields that it shouldn't have.
 :::

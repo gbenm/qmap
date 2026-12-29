@@ -1,17 +1,24 @@
 {
   "name": "qmap",
   "private": true,
-  "packageManager": "yarn@3.2.0",
+  "packageManager": "yarn@4.19.0",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "lint": "eslint . --ext .ts",
+    "lint": "eslint .",
     "test": "yarn workspace @qmap/engine test && yarn workspace @qmap/client test",
     "build": "yarn workspace @qmap/engine build && yarn workspace @qmap/client build",
     "fuzz": "node spec/fuzz.cjs"
   },
   "devDependencies": {
-    "eslint": "^8.13.0"
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0"
+  },
+  "resolutions": {
+    "glob": "^15.0.20",
+    "test-exclude/minimatch": "^11.0.31"
   }
 }

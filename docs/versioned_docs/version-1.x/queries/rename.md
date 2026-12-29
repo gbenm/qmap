@@ -3,10 +3,8 @@ sidebar_position: 6
 ---
 
 # Rename
-Sirve para reemplazar el nombre que tiene por defecto una consulta
-(en la selección es el mismo nombre de la clave, en el acceso es
-la concatenación y en las funciones es la concatenación de los
-nombres de los parámetros).
+Replaces the default name of a query (in select it's the name of the key, in access it joins the names, and in the
+functions it joins the names of the parameters).
 
 ```javascript
 const query = `{

@@ -1,9 +1,8 @@
 ---
 sidebar_position: 10
 ---
-# Excluir
-Permite eliminar valores del resultado, es de
-utilidad en combinación con el operador `...`:
+# Exclude
+Removes values of the result. It's useful with the operator `...`:
 
 ```javascript
 const query = `{
@@ -12,27 +11,24 @@ const query = `{
     id: serial
 }`
 ```
-En este caso es necesario borrar `serial` ya que el operador
-`...` ya lo ha incluido en el resultado.
+Here it's necessary to remove `serial`, because the operator `...` already included it in the result.
 
-- Se declara como `!KEY`, dónde `KEY` es una clave en el resultado
-(no en el JSON de entrada).
+- Write it as `!KEY`, where `KEY` is a key of the result (not of the input).
 ```javascript
 const query = `{
     !serial,
     ...,
     id: serial
-}` // !serial no afecta al resultado
+}` // !serial doesn't change the result
 
 const query = `{
   ...,
   id: product.id,
   !id
-}` // se ha eliminado el campo renombrado
+}` // the renamed field was removed
 ```
-- Se pueden usar claves con comillas `""`
+- The keys can have quotes `""`.
 
 :::caution
-Tenga cuidado!, como se ha comentado **exclude** no está limitado
-a borrar lo agreado por `...`
+**exclude** isn't limited to what `...` adds, it removes any key of the result.
 :::

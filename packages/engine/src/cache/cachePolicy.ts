@@ -6,7 +6,6 @@ export abstract class CachePolicy<InitialKey, Key = unknown> {
   private computeFn: ComputeFn = identity
 
   protected get cache(): CachePolicy<Key> {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     return this.next!
   }
 

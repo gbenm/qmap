@@ -8,7 +8,7 @@ Un lenguaje para que el cliente elija los campos de una API, con dos motores y u
 | `go` | Motor en Go, `github.com/gbenm/qmap/go` |
 | `packages/client` | Cliente tipado, `@qmap/client` en npm |
 | `spec` | Casos compartidos que definen el lenguaje |
-| `docs` | Web (Docusaurus). `docs/versioned_docs` es la versión 1: no se modifica |
+| `docs` | Web (Docusaurus). `docs/versioned_docs` es la versión 1: solo se corrige, no se le agrega nada de la 2 |
 
 ## Regla principal: los dos motores hacen lo mismo
 Todo lo que se agregue, cambie o quite en un motor se hace en los dos, en el mismo cambio.

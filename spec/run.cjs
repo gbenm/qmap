@@ -1,4 +1,3 @@
-/* eslint-disable */
 const functions = {
   upperCase: (text) => text.toUpperCase(),
   concat: (...values) => values.join(""),
