@@ -1,7 +1,7 @@
 # qmap
 
-> Query language that lets the client of a REST API choose the fields of a JSON response. Engines for Node.js
-> (@qmap/engine) and Go (github.com/gbenm/qmap/go) with the same results, and a typed client (@qmap/client).
+> Query language that lets the client of a REST API choose the fields of a JSON response. Engines for Go
+> (github.com/gbenm/qmap/go) and TypeScript (@qmap/engine) with the same results, and a typed client (@qmap/client).
 
 ## Write a query
 
@@ -37,13 +37,32 @@ QUERY /products/1 with Content-Type: text/plain and the query as the body. If it
 GET /products/1?query= with the query encoded with encodeURIComponent. An invalid query is a 400 with { "errors": [] },
 the messages say the line, the column and what was expected.
 
-## Use it in a Node.js server
+## Use it in a Go server
+
+```go
+// once, it's safe for concurrent use. import qmap "github.com/gbenm/qmap/go"
+engine, err := qmap.New(qmap.Config{
+	Functions: map[string]qmap.Function{"currency": currency}, // func(args ...any) (any, error)
+	Schemas:   "{ admin { ... }, client { id, name, price_cents, provider { name } } }",
+})
+
+// for each request
+query, err := engine.Compile(body, qmap.WithSchema(user.Role))
+var queryError *qmap.QueryError
+if errors.As(err, &queryError) {
+	// respond 400 with { "errors": queryError.Errors }
+}
+product, err := findProduct(id, query.Includes("provider"))
+result, err := query.Apply(product) // structs by their json names, maps and slices
+```
+
+## Use it in a TypeScript server
 
 ```javascript
-import { qmapCreator } from "@qmap/engine"
+import { createQmap } from "@qmap/engine"
 
 // once
-const qmap = qmapCreator({
+const qmap = createQmap({
   functions: { currency: (cents) => `$${(cents / 100).toFixed(2)}` },
   schemas: "{ admin { ... }, client { id, name, price_cents, provider { name } } }"
 })
@@ -55,12 +74,12 @@ const product = await findProduct(id, { withProvider: includes(["provider"]) })
 respond(200, apply(product))
 ```
 
-- Always check errors before apply, and use a schema if the data has something private.
-- includes receives the path in the data of the server, not in the response, and ignores the lists.
+- Always check the errors before apply, and use a schema if the data has something private.
+- In both, includes receives the path in the data of the server, not in the response, and ignores the lists.
 - If includes returns false, omitting that field doesn't change the result.
 
 ## More
 - [Documentation](https://gbenm.github.io/qmap/docs/intro)
-- [Go](https://gbenm.github.io/qmap/docs/go)
+- [Complete server in Go and TypeScript](https://gbenm.github.io/qmap/docs/server)
 - [Client for TypeScript](https://gbenm.github.io/qmap/docs/client)
 - [Migrate from version 1](https://gbenm.github.io/qmap/docs/migration-v2)
