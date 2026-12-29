@@ -29,7 +29,8 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "test": "tsc && tsc -p test && node --test test/*.test.mjs"
+    "test": "tsc && tsc -p test && node --test test/*.test.mjs",
+    "prepublishOnly": "yarn test"
   },
   "devDependencies": {
     "typescript": "^7.1.2"
@@ -38,5 +39,8 @@
     "dist",
     "README.md",
     "LICENSE"
-  ]
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
 }

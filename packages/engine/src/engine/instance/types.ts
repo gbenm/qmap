@@ -2,7 +2,7 @@ import { Nullable } from "@qmap/utils/types"
 import { OperateMode, QMapContext, QMapFunctions } from "../creator/types"
 import { ApplyOptions } from "./features/types"
 
-export interface QMap<Pctx extends QMapContext<any, any> | undefined, Fns extends QMapFunctions> extends QMapContext<Pctx, Fns> {
+export interface QMap<Pctx extends QMapContext<any, any> | undefined = any, Fns extends QMapFunctions = any> extends QMapContext<Pctx, Fns> {
   (query: Nullable<string>, options?: Nullable<QMapOptions>): QMapExecutors
 }
 
