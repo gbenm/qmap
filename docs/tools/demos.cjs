@@ -3,15 +3,15 @@
 // Usage: yarn build && node docs/tools/demos.cjs
 const fs = require("node:fs")
 const path = require("node:path")
-const { qmapCreator } = require("../../dist/engine")
+const { qmapCreator } = require("../../packages/engine/dist/engine")
 
 const SECONDS = 4
 const LINE = 21
 const WIDTH = 800
 const colors = { text: "#e6edf3", muted: "#9198a1", key: "#79c0ff", string: "#a5d6ff", ok: "#3fb950", bad: "#ff7b72", accent: "#d2a8ff" }
 
-const product = { id: 1, name: "Lápiz", price: 2.5, cost: 0.9, provider: { id: 7, name: "ACME", phone: "555-0101" } }
-const functions = { currency: value => `$${value.toFixed(2)}` }
+const product = { id: 1, name: "Pencil", price_cents: 250, cost_cents: 90, provider: { id: 7, name: "ACME", phone: "555-0101" } }
+const functions = { currency: cents => `$${(cents / 100).toFixed(2)}` }
 const json = value => JSON.stringify(value, null, 2).split("\n")
 const bytes = value => `${Buffer.byteLength(JSON.stringify(value))} B`
 
@@ -21,36 +21,37 @@ const selectStep = (title, query) => {
   return { title, left: query, right: json(result), status: [bytes(result), "ok"] }
 }
 
-const schemas = qmapCreator({ schemas: "{ admin { ... }, client { name, price } }" })
-const pricing = ["{", "  name,", "  price,", "  cost", "}"]
+const schemas = qmapCreator({ schemas: "{ admin { ... }, client { name, price_cents } }" })
+const pricing = ["{", "  name,", "  price_cents,", "  cost_cents", "}"]
 const schemaStep = (schema) => {
   const left = [...pricing, "", `schema: "${schema}"`]
   try {
-    return { title: `El rol es "${schema}"`, left, right: json(schemas(pricing.join("\n"), { schema }).apply(product)), status: ["200", "ok"] }
+    return { title: `The role is "${schema}"`, left, right: json(schemas(pricing.join("\n"), { schema }).apply(product)), status: ["200", "ok"] }
   } catch (error) {
-    return { title: "Un schema que no existe da un error, no datos", left, right: ["Error:", error.message], status: ["Error", "bad"] }
+    return { title: "An unknown schema is an error, not data", left, right: ["Error:", error.message], status: ["Error", "bad"] }
   }
 }
 
 const includesStep = (query) => {
   const included = select(query.join("\n")).includes(["provider"])
   return {
-    title: included ? "Piden el proveedor: se hace el join" : "Nadie pide el proveedor: no hay join",
+    title: included ? "They ask for the provider: do the join" : "Nobody asks for the provider: no join",
     left: query,
     right: ["includes([\"provider\"])", `// ${included}`, "", "SELECT * FROM products", ...(included ? ["JOIN providers", "  USING (provider_id)"] : [])],
-    status: included ? ["con join", "accent"] : ["sin join", "ok"]
+    status: included ? ["with join", "accent"] : ["no join", "ok"]
   }
 }
 
 const demos = {
-  select: { labels: ["El cliente pide", "La API responde"], steps: [
-    selectStep(`Solo los campos necesarios (completo: ${bytes(product)})`, ["{", "  name,", "  price", "}"]),
-    selectStep("Campos internos", ["{", "  name,", "  provider { name }", "}"]),
-    selectStep("Funciones que declara el servidor", ["{", "  name,", "  currency(price)", "}"])
+  select: { labels: ["The client asks", "The API responds"], steps: [
+    { title: "Without qmap: everything, always", left: ["GET /products/1"], right: json(product), status: [bytes(product), "bad"] },
+    selectStep("Only the fields it needs", ["{", "  name,", "  price_cents", "}"]),
+    selectStep("Functions of the server and new names", ["{", "  name,", "  price: currency(price_cents)", "}"]),
+    selectStep("Nested fields", ["{", "  name,", "  provider { name }", "}"])
   ] },
-  schemas: { labels: ["La misma query", "La API responde"], steps: ["admin", "client", "cliente"].map(schemaStep) },
-  includes: { labels: ["El cliente pide", "El servidor decide"], steps: [
-    includesStep(["{", "  name,", "  price", "}"]),
+  schemas: { labels: ["The same query", "The API responds"], steps: ["admin", "client", "clent"].map(schemaStep) },
+  includes: { labels: ["The client asks", "The server decides"], steps: [
+    includesStep(["{", "  name,", "  price_cents", "}"]),
     includesStep(["{", "  name,", "  provider { name }", "}"])
   ] }
 }

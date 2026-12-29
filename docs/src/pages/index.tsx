@@ -15,7 +15,7 @@ function HomepageHeader() {
       <div className="container">
         <h1 className="hero__title">{siteConfig.title}</h1>
         <p className="hero__subtitle">{siteConfig.tagline}</p>
-        <img src={useBaseUrl("/img/demos/select.svg")} width="800" alt="El cliente pide name y price y la API responde solo esos campos" />
+        <img src={useBaseUrl("/img/demos/select.svg")} width="800" alt="The client asks for some fields and the API responds only with them" />
         <div className={styles.buttons}>
           <Link
             className="button button--secondary button--lg"

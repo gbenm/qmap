@@ -157,8 +157,16 @@ export class Parser {
     if (!this.isId()) {
       this.fail("a name")
     }
-    const { type, text } = this.tokens[this.index++]
-    return type === "string" ? parseString(text) : text
+    const { type, text } = this.current
+    const id = type === "string" ? parseString(text) : text
+
+    // in the result it would be the prototype, not a field
+    if (id === "__proto__") {
+      this.fail("another name, this one is reserved")
+    }
+
+    this.index++
+    return id
   }
 
   private path(): string[] {

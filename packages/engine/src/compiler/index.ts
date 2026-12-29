@@ -1,7 +1,7 @@
 import { QMapIndex, QueryType, RootQueryNode } from "./query.types"
 import { CompilerConfig } from "./config"
 import { mergeObjects } from "@qmap/utils"
-import { IndexGenerator } from "./indexGenerator"
+import { getUsage } from "./indexGenerator"
 import { checkLimits } from "./limits"
 import { Parser } from "./parser"
 
@@ -10,6 +10,7 @@ export * from "./SymbolTable"
 export * from "./astn"
 export * from "./query.types"
 export * from "./config"
+export { getUsage, Usage } from "./indexGenerator"
 
 const defaultConfig: CompilerConfig = {
   mode: "compact",
@@ -33,7 +34,7 @@ export function compile<Index=QMapIndex> (query: string | undefined | null, conf
     checkLimits(root, limits)
 
     if (!config.ignoreIndex) {
-      root.descriptor = new IndexGenerator().createIndexFrom(root)
+      root.descriptor = getUsage(root.definitions, undefined, true).index
     }
 
     return root as any

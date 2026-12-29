@@ -9,6 +9,12 @@ export default class FunctionDefinition implements DefintionNodeWithArgs, Defini
 
   apply(context: ExecutionContext, result: any, target: any): void {
     const { name, alias, arrayPosition } = this.def
+
+    if (context.usedFunctions && !context.usedFunctions.has(this.def)) {
+      write(result, alias, null)
+      return
+    }
+
     const fn = context.getFn(name)
     const scopedResult = context.functionScopedResult
 

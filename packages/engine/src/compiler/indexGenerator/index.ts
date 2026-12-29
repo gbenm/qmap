@@ -1,106 +1,10 @@
-import { getValue, intersect } from "@qmap/utils"
-import { AccessQueryNode, ExcludeQueryNode, FunctionQueryNode, GlobalAccessQueryNode, NewObjectQueryNode, ParentIndexQueryNode, ParentQueryNode, QMapIndex, QueryNode, RenameQueryNode, RootQueryNode, SelectQueryNode, SpreadQueryNode } from "../query.types"
-import { QueryNodeVisitor } from "@qmap/compiler/queryNodeVisitor"
-import { IndexStoreScope } from "./types"
+import { FunctionQueryNode, QMapIndex, QueryNode, QueryType } from "../query.types"
 
-export class IndexGenerator extends QueryNodeVisitor {
-  private store: IndexStore = new IndexStore()
-
-  createIndexFrom(node: RootQueryNode<QMapIndex | null>) {
-    this.visit(node)
-    return this.store.getIndex()
-  }
-
-  root(n: RootQueryNode<QMapIndex>): void {
-    this.visitChildren(n, "definitions")
-    this.setAllIfEmpty(n)
-  }
-
-  select(n: SelectQueryNode): void {
-    this.store.enterScope(n.name)
-
-    this.visitChildren(n, "definitions")
-    this.visitChildren(n, "indexDefinitions")
-    this.setAllIfEmpty(n)
-
-    this.store.popScope()
-  }
-
-  newObject(n: NewObjectQueryNode): void {
-    this.visitChildren(n, "definitions")
-  }
-
-  function(n: FunctionQueryNode): void {
-    this.visitChildren(n, "args")
-  }
-
-  access(n: AccessQueryNode): void {
-    const [scope, ...rest] = n.keys
-    this.store.enterScope(scope, ...rest)
-    this.visitChildren(n, "definitions")
-    this.visitChildren(n, "indexDefinitions")
-    this.setAllIfEmpty(n)
-    this.store.popScope()
-  }
-
-  globalAccess(n: GlobalAccessQueryNode): void {
-    const [scope, ...rest] = n.keys
-    this.store.enterGlobalScope(scope, ...rest)
-    this.visitChildren(n, "definitions")
-    this.visitChildren(n, "indexDefinitions")
-    this.setAllIfEmpty(n)
-    this.store.popScope()
-  }
-
-  all(): void {
-    this.store.addIncludeAll()
-  }
-
-  exclude(n: ExcludeQueryNode): void {
-    this.store.exclude(n.name)
-  }
-
-  spread(n: SpreadQueryNode): void {
-    this.visitChildren(n.node, "definitions")
-  }
-
-  rename(n: RenameQueryNode): void {
-    this.visit(n.node)
-  }
-
-  variable(): void {
-    // nothing
-  }
-
-  hide(): void {
-    // nothing
-  }
-
-  primitive(): void {
-    // nothing
-  }
-
-  onResult(): void {
-    // nothing
-  }
-
-  private visitChildren<K extends string>(node: QueryNode & ParentNode<K>, key: K) {
-    (<any> node)[key].forEach(child => this.visit(child))
-  }
-
-  private setAllIfEmpty(n: ParentQueryNode | ParentIndexQueryNode) {
-    const indexNode = <ParentIndexQueryNode> n
-    const includeAllParentIndex = indexNode.indexDefinitions && n.definitions.length === 0 && indexNode.indexDefinitions.length === 0
-    const includeAll = !indexNode.indexDefinitions && n.definitions.length === 0
-
-    if (includeAll || includeAllParentIndex) {
-      this.store.addIncludeAll()
-    }
-  }
-}
-
-type ParentNode<K extends string> = {
-  [k in K]: QueryNode[]
+export interface Usage {
+  /** fields of the input that the definitions need */
+  index: QMapIndex
+  /** functions whose result is used */
+  functions: Set<FunctionQueryNode>
 }
 
 /** without prototype, otherwise a field named __proto__ would write in Object.prototype */
@@ -112,132 +16,151 @@ function createIndex(): QMapIndex {
   return { index: createMap() }
 }
 
-class IndexStore {
-  private index: QMapIndex
-  private scopes: IndexStoreScope[]
-  private availableID: number
-  private snapshot: QMapIndex
+const everything: QMapIndex = { ...createIndex(), all: true }
 
-  constructor() {
-    this.index = createIndex()
-    this.snapshot = createIndex()
-    this.scopes = [
-      { id: 0, path: [] }
-    ]
-    this.availableID = 1
+const isVisible = (node: QueryNode) => node.type !== QueryType.HIDE
+
+function hasFunction(node: QueryNode, functions: Set<FunctionQueryNode>): boolean {
+  const children = [...node["definitions"] ?? [], ...node["args"] ?? [], ...node["node"] ? [node["node"]] : []]
+  return functions.has(node as FunctionQueryNode) || children.some(child => hasFunction(child, functions))
+}
+
+function getField(index: QMapIndex, keys: string[]): QMapIndex {
+  return keys.reduce((parent, key) => parent.index[key] ??= createIndex(), index)
+}
+
+function addIndex(target: QMapIndex, source: QMapIndex) {
+  for (const name in source.index) {
+    addIndex(getField(target, [name]), source.index[name])
   }
 
-  private get currentScope(): IndexStoreScope {
-    return this.scopes[0]
+  if (!source.all) {
+    return
   }
 
-  private get currentPath(): string[] {
-    return this.currentScope.path
-  }
+  // a field isn't needed only if everyone excludes it
+  const exclude = createMap<boolean>()
+  for (const name in source.exclude) {
+    const field = target.index[name]
+    const isComplete = field?.all && !field.exclude
 
-  private scopedIndex(): QMapIndex {
-    return this.getValueFromIndex(this.index, this.currentPath)
-  }
-
-  getIndex() {
-    return this.index
-  }
-
-  enterGlobalScope(firstScope: string, ...otherScopes: string[]) {
-    this.addToIndex(this.index, firstScope, ...otherScopes)
-
-    this.scopes.unshift({
-      id: this.availableID++,
-      path: [firstScope, ...otherScopes],
-    })
-  }
-
-  enterScope(firstScope: string, ...otherScopes: string[]) {
-    const scopedIndex = this.scopedIndex()
-    this.addToIndex(scopedIndex, firstScope, ...otherScopes)
-    this.scopes.unshift({
-      id: this.availableID++,
-      path: [...this.currentPath, firstScope, ...otherScopes],
-    })
-  }
-
-  private addToIndex(scopedIndex: QMapIndex, scope: string, ...scopes: string[]) {
-    const targetIndex = scopedIndex.index[scope]
-
-    if (!targetIndex) {
-      scopedIndex.index[scope] = createIndex()
+    if (!isComplete && (!target.all || target.exclude?.[name])) {
+      exclude[name] = true
     }
+  }
 
-    if (scopes.length === 0) {
+  target.all = true
+  target.exclude = Object.keys(exclude).length > 0 ? exclude : undefined
+}
+
+/** removes a field of the index and returns it */
+function takeField(index: QMapIndex, name: string): QMapIndex | undefined {
+  const field = index.all && !index.exclude?.[name] ? everything : index.index[name]
+  delete index.index[name]
+
+  if (index.all) {
+    index.exclude ??= createMap()
+    index.exclude[name] = true
+  }
+
+  return field
+}
+
+/**
+ * Goes from the last definition to the first, with the fields of the result that are still needed:
+ * a definition is useless if nobody needs its field, or if a later one replaces it.
+ */
+class UsageReader {
+  readonly input = createIndex()
+  readonly functions = new Set<FunctionQueryNode>()
+  /** what "&." reads, it's the result inside of "%{}" */
+  private global = this.input
+  private result: QMapIndex | undefined
+
+  /** @param executed functions that will be executed, even in a useless definition */
+  constructor(private keepUseless: boolean, private executed: Set<FunctionQueryNode>) { }
+
+  readBlock(nodes: QueryNode[], output: QMapIndex, input: QMapIndex) {
+    // without definitions the result is the input
+    if (!nodes.some(isVisible)) {
+      addIndex(input, output)
       return
     }
 
-    const [nextScope, ...otherScopes] = scopes
-    const nextScopedIndex = this.getValueFromIndex(scopedIndex, [scope])
-    this.addToIndex(nextScopedIndex, nextScope, ...otherScopes)
-  }
+    nodes = nodes.flatMap(node => node.type === QueryType.SPREAD ? node.node.definitions : [node])
 
-  popScope() {
-    const prevExclude = this.getValueFromIndexExcludesSnapshot(this.currentPath)?.exclude
-    const scopedIndex = this.scopedIndex()
-    if (prevExclude) {
-      const currentExclude = this.currentExcludeToArray()
-      scopedIndex.exclude = intersect(currentExclude, this.excludeToArray(prevExclude))
-        .reduce((excludeIndex, target) => {
-          excludeIndex[target] = true
-          return excludeIndex
-        }, createMap<boolean>())
-    }
+    const needed = createIndex()
+    addIndex(needed, output)
+    this.result ??= needed
 
-    this.scopes.shift()
-  }
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const node = nodes[i]
 
-  addIncludeAll() {
-    const scopedIndex = this.scopedIndex()
-    if (!scopedIndex.all) {
-      scopedIndex.all = true
-    } else {
-      this.takeExcludesSnapshot()
-      scopedIndex.exclude = createMap()
-    }
-  }
+      if (node.type === QueryType.ALL) {
+        // the previous fields are still needed, because the input could not have them
+        addIndex(input, needed)
+      } else if (node.type === QueryType.EXCLUDE) {
+        takeField(needed, node.name)
+      } else if (node.type !== QueryType.HIDE) {
+        const field = takeField(needed, node["alias"] ?? node["name"])
 
-  exclude(name: string) {
-    const scopedIndex = this.scopedIndex()
-    if (scopedIndex.all) {
-      if (!scopedIndex.exclude) {
-        scopedIndex.exclude = createMap<boolean>()
+        if (field || this.keepUseless || this.executed.size > 0 && hasFunction(node, this.executed)) {
+          this.readValue(node, field ?? everything, input, needed)
+        }
       }
-      scopedIndex.exclude[name] = true
     }
   }
 
-  private currentExcludeToArray(): string[] {
-    const scopedIndex = this.scopedIndex()
-    return this.excludeToArray(scopedIndex.exclude)
+  private readValue(node: QueryNode, output: QMapIndex, input: QMapIndex, result: QMapIndex) {
+    switch (node.type) {
+    case QueryType.SELECT:
+      return this.readField(node, output, getField(input, [node.name]))
+    case QueryType.ACCESS:
+      return this.readField(node, output, getField(input, node.keys))
+    case QueryType.GLOBAL_ACCESS:
+      return this.readField(node, output, getField(this.global, node.keys))
+    case QueryType.NEW_OBJECT:
+      return this.readBlock(node.definitions, output, input)
+    case QueryType.RENAME:
+      return this.readValue(node.node, output, input, result)
+    case QueryType.FUNCTION:
+      this.functions.add(node)
+      // it reads what the function returns, but "&." still reads the input
+      this.readBlock(node.definitions, output, createIndex())
+      return node.args.forEach(arg => this.readValue(arg, everything, input, result))
+    case QueryType.ON_RESULT: {
+      const global = this.global
+      this.global = this.result as QMapIndex
+      this.readValue(node.node, output, result, result)
+      this.global = global
+    }
+    }
   }
 
-  private excludeToArray(exclude: QMapIndex["exclude"]): string[] {
-    return Object.keys(exclude ?? {})
+  private readField(node: { definitions: QueryNode[], indexDefinitions: QueryNode[] }, output: QMapIndex, field: QMapIndex) {
+    return node.indexDefinitions.some(isVisible)
+      ? this.readBlock(node.indexDefinitions, everything, field)
+      : this.readBlock(node.definitions, output, field)
   }
+}
 
-  private getValueFromIndex(index: QMapIndex, path: string[]): QMapIndex {
-    return getValue(index, path, (value: QMapIndex, key) => {
-      return value.index[key]
-    })
-  }
+/**
+ * @param output fields of the result that are needed, all by default
+ * @param keepUseless the client query always executes all its definitions
+ */
+export function getUsage(definitions: QueryNode[], output = everything, keepUseless = false): Usage {
+  let functions = new Set<FunctionQueryNode>()
 
-  private getValueFromIndexExcludesSnapshot(path: string[]): QMapIndex {
-    return getValue(this.snapshot, path, (value: QMapIndex, key) => {
-      if (!value.index[key]) {
-        value.index[key] = createIndex()
-      }
-      return value.index[key]
-    })
-  }
+  // eslint-disable-next-line no-constant-condition
+  while (true) {
+    const reader = new UsageReader(keepUseless, functions)
+    reader.readBlock(definitions, output, reader.input)
 
-  private takeExcludesSnapshot() {
-    const index = this.getValueFromIndexExcludesSnapshot(this.currentPath)
-    index.exclude = this.scopedIndex().exclude
+    // the spreads share the functions, so one can be useful in a place and useless in another
+    if (keepUseless || reader.functions.size === functions.size) {
+      return { index: reader.input, functions: reader.functions }
+    }
+
+    functions = reader.functions
   }
 }

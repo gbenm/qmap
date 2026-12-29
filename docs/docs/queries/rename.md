@@ -3,17 +3,15 @@ sidebar_position: 6
 ---
 
 # Rename
-Sirve para reemplazar el nombre que tiene por defecto una consulta
-(en la selección es el mismo nombre de la clave, en el acceso es
-la concatenación y en las funciones es la concatenación de los
-nombres de los parámetros).
+Changes the name in the result. It works with everything that has a value.
 
 ```javascript
 const query = `{
-    alias: "my query" {
+    title: name,
+    "my provider": provider {
         id, name
     },
-    other: other."field in".object,
-    result: upperCase(text)
+    city: provider.address.city,
+    price: currency(price_cents)
 }`
 ```

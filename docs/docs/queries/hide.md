@@ -2,13 +2,8 @@
 sidebar_position: 11
 ---
 
-# Hide nodes
-No tienen efecto sobre el resultado y el índice, su único propósito es
-servir para tener queries para reutilizar.
-
-## Notación
-Se antepone `~` al nombre, **no es válido utilizar `""`** para nombrar
-estos nodos.
+# Hidden definitions
+`~` declares fields to reuse with [spread](./spread). They aren't in the result.
 
 ```javascript
 const query = `{
@@ -17,9 +12,11 @@ const query = `{
     },
     user {
         ...common
+    },
+    provider {
+        ...common, phone
     }
 }`
 ```
-:::note
-En el ejemplo se utiliza [spread](./spread)
-:::
+
+The name can't have quotes.

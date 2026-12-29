@@ -1,6 +1,7 @@
 import { ASTNode } from "./ASTNode"
 import { CompilerConfig } from "./config"
 import { NamedQueryNode, QueryNode, QueryType } from "./query.types"
+import { checkNodes } from "./limits"
 import { SymbolTable } from "./SymbolTable"
 
 export function buildDefinitionsFromASTNodes ({
@@ -20,6 +21,9 @@ export function buildDefinitionsFromASTNodes ({
     } else {
       definitions.push(queryNode)
     }
+
+    // before the final count, because a list of spreads can grow exponentially
+    checkNodes(definitions.length, config.limits?.maxNodes)
   })
 
   return definitions
@@ -33,7 +37,7 @@ export function searchQueryNode<T extends NamedQueryNode>(node: T, path: string[
   const [key, ...rest] = path
   const children = node.definitions
     .map(node => node as NamedQueryNode)
-    .filter(d => d.name === key || d.alias === key)
+    .filter(d => d.definitions && (d.name === key || d.alias === key))
 
   for (const child of children) {
     const result = searchQueryNode(child, rest)

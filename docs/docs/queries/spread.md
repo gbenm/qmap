@@ -2,43 +2,38 @@
 sidebar_position: 12
 ---
 # Spread
-Este operador no provoca cambios en el JSON, sólo tiene
-el objetivo de reutilizar declaraciones.
+`...name` copies the definitions of a previous selection. It copies the query, not the data.
 
 ```javascript
 const query = `{
     user {
         id,
         name,
-        account {
-            id
-        }
+        account { id }
     },
     professor {
         ...user,
         classes
     },
     account {
-        ...user.account,
+        ...user.account
     }
 }`
 ```
-Sería lo mismo que tener
+
+It's the same as:
+
 ```javascript
 const query = `{
     user {
         id,
         name,
-        account {
-            id
-        }
+        account { id }
     },
     professor {
         id,
         name,
-        account {
-            id
-        },
+        account { id },
         classes
     },
     account {
@@ -47,35 +42,16 @@ const query = `{
 }`
 ```
 
-Se copia según el scope, por lo que en el caso de que
-exista un padre cercano con la dirección que se especificó
-y otra al inicio de la query, se copiará la más cercana,
-para especificar explicitamente que se parta desde la raíz
-de la consulta, utilice `&`.
+If there are many with the same name, it copies the closest one. Use `...&` to search from the start of the query:
+
 ```javascript
 const query = `{
     target { name },
     pub {
-        target {
-            other
-        },
+        target { other },
         person {
             ...&target
         }
     }
-}`
-```
-Lo anterior es equivalente a:
-```javascript
-const query = `{
-    target { name },
-    pub {
-        target {
-            other
-        },
-        person {
-            name
-        }
-    }
-}`
+}` // person has name
 ```

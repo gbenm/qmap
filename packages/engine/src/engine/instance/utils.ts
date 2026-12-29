@@ -1,6 +1,7 @@
 import { isNullable } from "@qmap/utils"
 import { Nullable } from "@qmap/utils/types"
 import { QMapContext, QMapFunction } from "../creator/types"
+import RootDefinition from "../definition/Root"
 import { QMapQuery } from "../types"
 
 export function findInContext<T>(context: Nullable<QMapContext<any, any>>, type: string, target: Nullable<string>): Nullable<T> {
@@ -32,10 +33,16 @@ export function findSchema(context: Nullable<QMapContext<any, any>>, schema: Nul
   return found
 }
 
-export function functionNames(context: Nullable<QMapContext<any, any>>): string[] {
+function functionNames(context: Nullable<QMapContext<any, any>>): string[] {
   return context ? [...new Set([...Object.keys(context.functions), ...functionNames(context.extends)])] : []
 }
 
 export function findFunction(context: Nullable<QMapContext<any, any>>, functionName: Nullable<string>): Nullable<QMapFunction> {
   return findInContext(context, "functions", functionName)
+}
+
+export function findUnknownFunctions(context: QMapContext<any, any>, { functions }: RootDefinition): string[] {
+  return [...functions]
+    .filter(name => !findFunction(context, name))
+    .map(name => `Function ${name} not found, use one of: ${functionNames(context).sort().join(", ") || "(none)"}`)
 }

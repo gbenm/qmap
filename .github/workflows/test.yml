@@ -1,4 +1,4 @@
-name: "Test package"
+name: "Test"
 
 on: [ "push", "pull_request" ]
 
@@ -6,29 +6,18 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '16.x'
-          cache: 'yarn'
-          registry-url: 'https://registry.npmjs.org'
-      - run: yarn
+          node-version: 24
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - run: yarn install --immutable
+      - run: yarn lint
       - run: yarn test
-  testspace:
-    runs-on: ubuntu-latest
-    if: ${{ github.ref == 'refs/heads/main' }}
-    steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v2
-        with:
-          node-version: '16.x'
-          cache: 'yarn'
-          registry-url: 'https://registry.npmjs.org'
-      - run: yarn
-      - run: yarn test-junit
-      - uses: testspace-com/setup-testspace@v1
-        with:
-         domain: ${{ github.repository_owner }}
-      - name: Push result to Testspace server
-        run: |
-          testspace ./junit/*.xml
+      - run: go vet ./... && go test -race ./...
+        working-directory: go
+      - run: yarn workspace @qmap/engine webpack
+      - run: yarn fuzz

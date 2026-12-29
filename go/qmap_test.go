@@ -70,14 +70,14 @@ func TestStructs(t *testing.T) {
 	q := mustNew(t, Config{})
 
 	for query, expected := range map[string]string{
-		"{ id, name, price }":                             `{"id":1,"name":"pencil","price":0}`,
-		"{ provider { id, name, Secret, \"-\" } }":        `{"provider":{"-":null,"Secret":null,"id":7,"name":"ACME"}}`,
-		"{ related { name, provider { name } } }":         `{"related":[{"name":"paper","provider":null}]}`,
-		"{ related.name, related.provider.name }":         `{"related_name":["paper"],"related_provider_name":[null]}`,
-		"{ labels { color, size }, Untagged, private }":   `{"Untagged":"u","labels":{"color":"red","size":null},"private":null}`,
-		"{ created_at, x: created_at { wall } }":          `{"created_at":"2026-01-02T00:00:00Z","x":{"wall":null}}`,
-		"{ provider { ..., !created_at } }":               `{"provider":{"id":7,"name":"ACME"}}`,
-		"{ ..., !created_at, !provider, !related }":       `{"Untagged":"u","id":1,"labels":{"color":"red"},"name":"pencil"}`,
+		"{ id, name, price }":                           `{"id":1,"name":"pencil","price":0}`,
+		"{ provider { id, name, Secret, \"-\" } }":      `{"provider":{"-":null,"Secret":null,"id":7,"name":"ACME"}}`,
+		"{ related { name, provider { name } } }":       `{"related":[{"name":"paper","provider":null}]}`,
+		"{ related.name, related.provider.name }":       `{"related_name":["paper"],"related_provider_name":[null]}`,
+		"{ labels { color, size }, Untagged, private }": `{"Untagged":"u","labels":{"color":"red","size":null},"private":null}`,
+		"{ created_at, x: created_at { wall } }":        `{"created_at":"2026-01-02T00:00:00Z","x":{"wall":null}}`,
+		"{ provider { ..., !created_at } }":             `{"provider":{"id":7,"name":"ACME"}}`,
+		"{ ..., !created_at, !provider, !related }":     `{"Untagged":"u","id":1,"labels":{"color":"red"},"name":"pencil"}`,
 	} {
 		target := sample()
 		for _, target := range []any{target, &target} {

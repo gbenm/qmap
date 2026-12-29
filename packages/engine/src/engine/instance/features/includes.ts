@@ -1,47 +1,26 @@
-import { RootQueryNode, QMapIndex } from "@qmap/compiler"
-import { QMapQuery } from "@qmap/engine/types"
+import { QMapIndex } from "@qmap/compiler"
 import { Nullable } from "@qmap/utils/types"
-import { QMapContext } from "../../creator/types"
 import { QMapIncludesOptions } from "../types"
 import { findSchema } from "../utils"
+import { ApplyContext } from "./types"
 
-type IncludesContext = {
-  root: RootQueryNode<QMapIndex | null>
-  context: QMapContext<any, any>
-  query: Nullable<QMapQuery>
-  schema: Nullable<QMapQuery>
-  errors: string[]
-}
-
-function _includes(query: Pick<QMapQuery, "descriptor">, target: string[]) {
-  let key: string
-  let descriptor: QMapIndex | undefined = query.descriptor
-  const path = [...target]
-
-  for (key = path.shift() as string; path.length > 0; key = path.shift() as string) {
-    if (descriptor?.all && !descriptor?.index[key] && !descriptor?.exclude?.[key]) {
+function hasPath(index: QMapIndex | undefined, path: string[]): boolean {
+  for (const key of path) {
+    if (index?.all && !index.exclude?.[key]) {
       return true
     }
 
-    descriptor = descriptor?.index[key]
-    if (!descriptor) {
+    index = index?.index[key]
+    if (!index) {
       return false
     }
   }
 
-  if (descriptor?.index[key]) {
-    return true
-  }
-
-  if (descriptor?.all) {
-    return !descriptor?.exclude?.[key]
-  }
-
-  return false
+  return true
 }
 
-export function includes(this: IncludesContext, target: string[], overrideOptions?: Nullable<QMapIncludesOptions>): boolean {
-  if (this.errors.length > 0) {
+export function includes(this: ApplyContext, target: string[], overrideOptions?: Nullable<QMapIncludesOptions>): boolean {
+  if (this.errors.length > 0 || !this.root.def.descriptor) {
     return false
   }
 
@@ -49,19 +28,5 @@ export function includes(this: IncludesContext, target: string[], overrideOption
     ? findSchema(this.context, overrideOptions.schema)
     : this.schema
 
-  const root: Pick<QMapQuery, "descriptor"> = {
-    descriptor: this.root.descriptor as QMapIndex,
-  }
-
-  const overSchema = schema ? _includes(schema, target) : true
-
-  if (overSchema) {
-    const overQuery = this.query ? _includes(this.query, target) : true
-
-    if (overQuery) {
-      return _includes(root, target)
-    }
-  }
-
-  return false
+  return hasPath(this.getUsage(schema).index, target)
 }

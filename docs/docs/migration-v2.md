@@ -1,30 +1,62 @@
 ---
-sidebar_position: 6
+sidebar_position: 7
 ---
 
-# Migrar a la versión 2
-
-El lenguaje de las queries no cambia. Cambia lo que pasa cuando algo está mal:
-ahora se obtiene un error, en vez de datos de más.
+# Migrate to version 2
 
 :::caution
-La versión 2 incluye correcciones de seguridad. Actualice si recibe queries de los clientes.
+Version 2 has security fixes. Update if you receive queries from the clients.
 :::
 
-## Cambios que pueden afectarle
-- **Schema inexistente:** lanza un error. Antes no se filtraba nada.
-- **`schemas` o `queries` inválidos:** `qmapCreator` lanza un error al crear la instancia.
-- **Query inválida:** `apply` lanza un error e `includes` devuelve `false`. Antes se aplicaba
-  la parte que se entendía. Revise `errors` antes de usar `apply`.
-- **Texto después de la query:** `{ id } { name }` es un error. Antes se ignoraba lo que sobraba.
-- **`errors`:** es un arreglo de strings, con la línea y la columna.
-- **[Límites](./create-instance#limits):** las queries muy grandes se rechazan.
-- **Opciones:** `mode`, `schema` y `variables` solo afectan a la llamada en la que se envían.
-- **Exclude con comillas:** `!"mi campo"` ahora sí elimina el campo.
-- **Spread en el retorno de una función:** `take(items, @{2}) { ...common }` ahora sí se aplica.
-- **`constructor` y `__proto__`:** solo se leen si son campos propios del objeto.
-- **Cache:** no se guardan las queries inválidas.
+## Syntax
+There is one way to write each thing:
 
-## Mejoras
-- Sin dependencias y sin ANTLR: el paquete es cerca de 6 veces más pequeño.
-- Se aceptan comillas escapadas, por ejemplo `@{"a\"b"}`.
+| Version 1 | Version 2 |
+|---|---|
+| `upperCase(@[tags])`, `[upperCase(tags)]` | `upperCase(tags[])` |
+| `take(items, @{10})` | `take(items, 10)`, the previous one still works |
+| `filter(items, @{true})` | `filter(items, true)`, the previous one still works |
+| `fn!(x)` | `fn(x)` |
+
+The errors show the new syntax. The strings still need `@{"text"}`, because `"text"` is a field.
+
+If a client can't change at the same time as the server, keep both versions with an alias of npm and choose one with a
+header or another path:
+
+```bash
+npm install @qmap/engine@2 qmap-v1@npm:@qmap/engine@1
+```
+
+## Mistakes are errors
+Before, some mistakes returned more data than expected.
+
+- **Unknown schema:** throws an error. Before, nothing was filtered.
+- **Invalid `schemas` or `queries`:** `qmapCreator` throws an error.
+- **Invalid query:** `apply` throws an error and `includes` returns `false`. Before, a part of the query was applied.
+  Check `errors` before `apply`.
+- **Unknown function or predefined query:** they are in `errors`.
+- **Text after the query:** `{ id } { name }` is an error.
+- **`errors`:** it's a list of strings, with the line and the column.
+- **[Limits](./create-instance#limits):** the very big queries are rejected.
+- **`tags[]`:** the argument must be a list. If it's `null`, the result is `null`.
+
+## `includes` is exact
+- It understands the renamed fields of the schemas and the predefined queries.
+- It's `true` in some cases where it was `false` by mistake, e.g. `includes(["provider", "city"])` with
+  `{ provider { name }, ... }`.
+- It's `false` if a later field replaces the value, e.g. `includes(["provider"])` with `{ ..., provider: id }`.
+- The functions of a schema don't run if the query doesn't use their result.
+
+## Other changes
+- `mode`, `schema` and `variables` only affect the call that has them.
+- `!"my field"` removes the field.
+- `take(items, 2) { ...common }` applies the spread.
+- Only the objects have fields: `name.length` is `null`.
+- A missing variable is `null`.
+- `__proto__` is a reserved name, and `constructor` is only read if it's a field of the object.
+- The cache doesn't save the invalid queries.
+
+## Improvements
+- No dependencies, and the package is about 6 times smaller.
+- The queries compile about 3 times faster.
+- The same language in [Go](./go), and a [client](./client) for TypeScript.

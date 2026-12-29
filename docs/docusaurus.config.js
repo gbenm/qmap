@@ -10,7 +10,7 @@ const githubURL = "https://github.com/gbenm/qmap"
 /** @type {import("@docusaurus/types").Config} */
 const config = {
   title: "QMAP",
-  tagline: "El cliente elige los campos, el servidor pone los límites",
+  tagline: "The client chooses the fields, the server sets the limits",
   url: "https://gbenm.github.io",
   baseUrl: "/qmap/",
   trailingSlash: false,
@@ -27,8 +27,8 @@ const config = {
   // metadata like html lang. For example, if your site is Chinese, you may want
   // to replace "en" with "zh-Hans".
   i18n: {
-    defaultLocale: "es",
-    locales: ["es"],
+    defaultLocale: "en",
+    locales: ["en"],
   },
 
   presets: [

@@ -1,6 +1,12 @@
 import { QueryLimits } from "./config"
 import { QueryNode, QueryType, RootQueryNode } from "./query.types"
 
+export function checkNodes(count: number, maxNodes = Infinity) {
+  if (count > maxNodes) {
+    throw new Error(`the query exceeds the maximum number of nodes (${maxNodes})`)
+  }
+}
+
 /** a short query can expand to millions of nodes by nesting spreads */
 export function checkLimits(root: RootQueryNode<any>, { maxDepth = Infinity, maxNodes = Infinity }: Partial<QueryLimits>) {
   let count = 0
@@ -11,9 +17,7 @@ export function checkLimits(root: RootQueryNode<any>, { maxDepth = Infinity, max
       return
     }
 
-    if (++count > maxNodes) {
-      throw new Error(`the query exceeds the maximum number of nodes (${maxNodes})`)
-    }
+    checkNodes(++count, maxNodes)
 
     if (depth > maxDepth) {
       throw new Error(`the query exceeds the maximum depth (${maxDepth})`)

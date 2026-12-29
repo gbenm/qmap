@@ -1,6 +1,7 @@
 package qmap
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -74,7 +75,9 @@ func (c specCase) run() (output any, includes map[string]bool, err error) {
 }
 
 func TestSpec(t *testing.T) {
-	data, err := os.ReadFile("../spec/cases.json")
+	// spec/fuzz.cjs uses this variable
+	file := cmp.Or(os.Getenv("QMAP_CASES"), "../spec/cases.json")
+	data, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,9 @@ test("hide node", () => {
     }
   })
 
+  // without other definitions everything is selected, like in "{}"
   expect(descriptor).toEqual({
-    index: {}
+    index: {},
+    all: true
   })
 })

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 258" role="img">
-<title>Nadie pide el proveedor: no hay join. Piden el proveedor: se hace el join</title>
+<title>Nobody asks for the provider: no join. They ask for the provider: do the join</title>
 <style>
 text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#e6edf3;white-space:pre}
 .title{font:600 17px system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -14,22 +14,22 @@ text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#e6edf3
 <rect x=".5" y=".5" width="799" height="257" rx="10" fill="#0d1117" stroke="#3d444d"/>
 <rect x="24" y="60" width="368" height="174" rx="6" fill="#151b23"/>
 <rect x="408" y="60" width="368" height="174" rx="6" fill="#151b23"/>
-<text class="label" x="40" y="84">El cliente pide</text>
-<text class="label" x="424" y="84">El servidor decide</text>
+<text class="label" x="40" y="84">The client asks</text>
+<text class="label" x="424" y="84">The server decides</text>
 <g class="step" style="--s:0s">
-<text class="title" x="24" y="36">Nadie pide el proveedor: no hay join</text>
+<text class="title" x="24" y="36">Nobody asks for the provider: no join</text>
 <text class="line" style="--d:0.10s" x="40" y="112">{</text>
 <text class="line" style="--d:0.22s" x="40" y="133">  name,</text>
-<text class="line" style="--d:0.34s" x="40" y="154">  price</text>
+<text class="line" style="--d:0.34s" x="40" y="154">  price_cents</text>
 <text class="line" style="--d:0.46s" x="40" y="175">}</text>
 <text class="line" style="--d:0.90s" x="424" y="112"><tspan class="accent">includes</tspan>([<tspan class="string">"provider"</tspan>])</text>
 <text class="line" style="--d:1.02s" x="424" y="133"><tspan class="muted">// false</tspan></text>
 <text class="line" style="--d:1.14s" x="424" y="154"></text>
 <text class="line" style="--d:1.26s" x="424" y="175"><tspan class="accent">SELECT</tspan> * <tspan class="accent">FROM</tspan> products</text>
-<text class="label ok" x="760" y="84" text-anchor="end">sin join</text>
+<text class="label ok" x="760" y="84" text-anchor="end">no join</text>
 </g>
 <g class="step" style="--s:4s">
-<text class="title" x="24" y="36">Piden el proveedor: se hace el join</text>
+<text class="title" x="24" y="36">They ask for the provider: do the join</text>
 <text class="line" style="--d:0.10s" x="40" y="112">{</text>
 <text class="line" style="--d:0.22s" x="40" y="133">  name,</text>
 <text class="line" style="--d:0.34s" x="40" y="154">  provider { name }</text>
@@ -40,6 +40,6 @@ text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;fill:#e6edf3
 <text class="line" style="--d:1.26s" x="424" y="175"><tspan class="accent">SELECT</tspan> * <tspan class="accent">FROM</tspan> products</text>
 <text class="line" style="--d:1.38s" x="424" y="196"><tspan class="accent">JOIN</tspan> providers</text>
 <text class="line" style="--d:1.50s" x="424" y="217">  <tspan class="accent">USING</tspan> (provider_id)</text>
-<text class="label accent" x="760" y="84" text-anchor="end">con join</text>
+<text class="label accent" x="760" y="84" text-anchor="end">with join</text>
 </g>
 </svg>

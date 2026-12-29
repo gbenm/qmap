@@ -15,7 +15,7 @@ exports.run = (qmapCreator, { query, input, schemas, queries, schema, variables,
     const executors = qmapCreator({ functions, schemas, queries, limits })(query, { schema, variables })
 
     if (executors.errors) {
-      return { error: executors.errors[0] }
+      return { error: executors.errors.join("; ") }
     }
 
     const result = { output: JSON.parse(JSON.stringify(executors.apply(input))) }

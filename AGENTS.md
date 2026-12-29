@@ -41,6 +41,26 @@ yarn lint
 yarn build
 ```
 
+Después de cambiar un motor ejecute también, con el build hecho, `yarn fuzz [semilla]`. Con queries aleatorias comprueba que
+Go y TypeScript dan lo mismo y que `includes` no omite nada. Si falla, agregue ese caso a `spec/cases.json`.
+
+## Dónde está cada cosa
+Las piezas tienen el mismo nombre y la misma responsabilidad en los dos motores:
+
+| Qué hace | TypeScript (`packages/engine/src`) | Go (`go`) |
+|---|---|---|
+| Texto a nodos | `compiler/parser.ts` (con la gramática) | `lexer.go`, `parser.go` |
+| Límites | `compiler/limits.ts` | `checkLimits` en `parser.go` |
+| Qué campos se necesitan (`includes`) | `compiler/indexGenerator`, `engine/instance/usage.ts` | `index.go` |
+| Aplicar la query | `engine/definition` | `eval.go` |
+| Leer los datos | `utils/index.ts` | `values.go` |
+| API pública | `engine/creator`, `engine/instance` | `qmap.go` |
+
+Los datos pasan por el schema, la query predefinida y la query del cliente. `includes` recorre esa cadena al revés: cada
+etapa solo necesita lo que lee la siguiente. Si dice `false`, quitar ese campo no puede cambiar el resultado.
+
+La documentación pública (README, `docs`, `llms.txt`) y los mensajes de error están en inglés.
+
 ## Seguridad
 Las queries vienen de fuera:
 - Nada de `eval` ni `new Function`.

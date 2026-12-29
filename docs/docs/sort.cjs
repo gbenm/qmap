@@ -9,6 +9,8 @@ sort([
     "create-instance",
     "instance",
     "cache",
+    "go",
+    "client",
     "migration-v2",
     path.join("queries", "_category_.json")
 ])

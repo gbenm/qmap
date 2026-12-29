@@ -1,4 +1,4 @@
-import { getValue, mergeObjects } from "@qmap/utils"
+import { getValue, mergeObjects, readField } from "@qmap/utils"
 import { Nullable } from "@qmap/utils/types"
 import { findFunction, findSchema } from "@qmap/engine/instance/utils"
 import { ApplyContext, ApplyOptions, ExecutionContext } from "../types"
@@ -18,12 +18,20 @@ export function apply<R = any>(this: ApplyContext, initialTarget: any, options?:
 
   const executionContext = createExecutionContext(applyContext, target)
 
-  const buildApplyFn = (query: Nullable<Pick<DefinitionNodeWithChildren, "definitions">>) => query
-    ? setupApply.bind(null, executionContext, query.definitions)
+  const { schema, query } = applyContext
+
+  if (schema?.hasFunctions || query?.hasFunctions) {
+    // includes said that their fields aren't needed, so they could be missing
+    executionContext.usedFunctions = this.getUsage(schema).functions
+  }
+
+  const buildApplyFn = (step: Nullable<Pick<DefinitionNodeWithChildren, "definitions">>) => step
+    ? setupApply.bind(null, executionContext, step.definitions)
     : (_: unknown, target: unknown) => target
 
-  const overSchema = executeApply(target, buildApplyFn(applyContext.schema))
-  const overQuery = executeApply(overSchema, buildApplyFn(applyContext.query))
+  const overSchema = executeApply(target, buildApplyFn(schema))
+  const overQuery = executeApply(overSchema, buildApplyFn(query))
+  executionContext.usedFunctions = undefined
   const result = executeApply(overQuery, buildApplyFn(applyContext.root))
 
   if (hasParent)
@@ -43,7 +51,7 @@ function overrideOptions(applyContext: ApplyContext, options: Nullable<ApplyOpti
 function createExecutionContext(applyContext: ApplyContext, globalTarget: unknown): ExecutionContext {
   return {
     getVar: (name: string) => {
-      return applyContext.variables?.[name] ?? null
+      return readField(applyContext.variables, name) ?? null
     },
     getFn: (name: string) => {
       const fn = findFunction(applyContext.context, name)

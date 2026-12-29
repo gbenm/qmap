@@ -146,8 +146,8 @@ describe("names of Object.prototype", () => {
       id = 1
     }
 
-    const { apply } = qmapCreator()("{ a: constructor, b: constructor.password, c: __proto__.constructor.password, id }")
-    expect(apply(new Model())).toEqual({ a: null, b: null, c: null, id: 1 })
+    const { apply } = qmapCreator()("{ a: constructor, b: constructor.password, id }")
+    expect(apply(new Model())).toEqual({ a: null, b: null, id: 1 })
     expect(qmapCreator()("{ constructor }").apply({ constructor: "ACME" })).toEqual({ constructor: "ACME" })
   })
 

@@ -6,7 +6,8 @@ import RootDefinition from "../definition/Root"
 import { CacheMissError } from "./errors"
 import { includes, apply } from "./features"
 import { QMapExecutors, QMapOptions } from "./types"
-import { findFunction, findQuery, findSchema, functionNames } from "./utils"
+import { createUsageReader } from "./usage"
+import { findQuery, findSchema, findUnknownFunctions } from "./utils"
 
 export { QMap } from "./types"
 export * from "./features"
@@ -43,21 +44,21 @@ export function qmap(this: QMapContext<any, any>, target: Nullable<string>, opti
   const query = findQuery(this, root.def.query)
   const schema = findSchema(this, options?.schema ?? this.defaultSchema)
 
+  const context = {
+    root, context: this, query, schema, errors, variables: options?.variables, getUsage: createUsageReader(root, query)
+  }
+
   return {
-    apply: apply.bind({ root, context: this, query, schema, errors, variables: options?.variables }) as any,
-    includes: includes.bind({ root: root.def, context: this, query, schema, errors }),
+    apply: apply.bind(context) as any,
+    includes: includes.bind(context),
     errors: errors.length > 0 ? errors : undefined,
   }
 }
 
-function findUnknownNames(context: QMapContext<any, any>, { def, functions }: RootDefinition): string[] {
-  const errors = [...functions]
-    .filter(name => !findFunction(context, name))
-    .map(name => `Function ${name} not found, use one of: ${functionNames(context).sort().join(", ") || "(none)"}`)
+function findUnknownNames(context: QMapContext<any, any>, root: RootDefinition): string[] {
+  const { def } = root
 
-  if (def.query && !findQuery(context, def.query)) {
-    errors.push(`Query ${def.query} not found`)
-  }
-
-  return errors
+  return def.query && !findQuery(context, def.query)
+    ? [`Query ${def.query} not found`]
+    : findUnknownFunctions(context, root)
 }
