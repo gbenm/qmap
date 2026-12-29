@@ -1,1 +1,0 @@
-"use strict";(self.webpackChunkdocs=self.webpackChunkdocs||[]).push([[7723],{9155:e=>{e.exports=JSON.parse('{"title":"Queries","slug":"/category/queries","permalink":"/qmap/docs/category/queries","navigation":{"previous":{"title":"Migrate to version 2","permalink":"/qmap/docs/migration-v2"},"next":{"title":"Select","permalink":"/qmap/docs/queries/select"}}}')}}]);
