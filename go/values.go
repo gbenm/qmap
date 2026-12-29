@@ -1,0 +1,222 @@
+package qmap
+
+import (
+	"encoding"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"sync"
+)
+
+// The input can have the values of encoding/json, or structs, which are read by their json names.
+
+// normalize returns nil for the values that are null in JSON
+func normalize(value any) any {
+	switch v := value.(type) {
+	case nil, string, bool, float64, int:
+		return value
+	case map[string]any:
+		if v == nil {
+			return nil
+		}
+		return value
+	case []any:
+		if v == nil {
+			return nil
+		}
+		return value
+	}
+
+	switch v := reflect.ValueOf(value); v.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface:
+		if v.IsNil() {
+			return nil
+		}
+	}
+	return value
+}
+
+// readField returns nil if the value isn't an object or doesn't have the field
+func readField(target any, name string) any {
+	if object, ok := target.(map[string]any); ok {
+		return normalize(object[name])
+	}
+
+	v := indirect(reflect.ValueOf(target))
+	switch v.Kind() {
+	case reflect.Map:
+		if v.Type().Key().Kind() != reflect.String {
+			return nil
+		}
+		if field := v.MapIndex(reflect.ValueOf(name).Convert(v.Type().Key())); field.IsValid() {
+			return normalize(field.Interface())
+		}
+	case reflect.Struct:
+		if field, found := fieldsOf(v.Type()).byName[name]; found {
+			if value, err := v.FieldByIndexErr(field.index); err == nil {
+				return normalize(value.Interface())
+			}
+		}
+	}
+	return nil
+}
+
+// copyFields does nothing if the value isn't an object
+func copyFields(result map[string]any, target any) {
+	if object, ok := target.(map[string]any); ok {
+		for name, value := range object {
+			result[name] = value
+		}
+		return
+	}
+
+	v := indirect(reflect.ValueOf(target))
+	switch v.Kind() {
+	case reflect.Map:
+		if v.Type().Key().Kind() == reflect.String {
+			for entries := v.MapRange(); entries.Next(); {
+				result[entries.Key().String()] = entries.Value().Interface()
+			}
+		}
+	case reflect.Struct:
+		for name, field := range fieldsOf(v.Type()).byName {
+			value, err := v.FieldByIndexErr(field.index)
+			if err == nil && !(field.omitEmpty && isEmpty(value)) {
+				result[name] = value.Interface()
+			}
+		}
+	}
+}
+
+// mapItems calls fn with each item, or returns false if the value isn't a list.
+// With byReference the structs aren't copied, fn receives pointers
+func mapItems(value any, byReference bool, fn func(item any) (any, error)) ([]any, bool, error) {
+	if list, ok := value.([]any); ok {
+		result := make([]any, len(list))
+		for i, item := range list {
+			var err error
+			if result[i], err = fn(normalize(item)); err != nil {
+				return nil, true, err
+			}
+		}
+		return result, true, nil
+	}
+
+	v := reflect.ValueOf(value)
+	if kind := v.Kind(); kind != reflect.Pointer && kind != reflect.Slice && kind != reflect.Array {
+		return nil, false, nil
+	}
+	v = indirect(v)
+	kind := v.Kind()
+	isBytes := kind == reflect.Slice && v.Type().Elem().Kind() == reflect.Uint8
+	if kind != reflect.Slice && kind != reflect.Array || isBytes || isScalar(v.Type()) {
+		return nil, false, nil
+	}
+
+	byReference = byReference && kind == reflect.Slice && v.Type().Elem().Kind() == reflect.Struct
+	result := make([]any, v.Len())
+	for i := range result {
+		item := v.Index(i)
+		if byReference {
+			item = item.Addr()
+		}
+		var err error
+		if result[i], err = fn(normalize(item.Interface())); err != nil {
+			return nil, true, err
+		}
+	}
+	return result, true, nil
+}
+
+func indirect(v reflect.Value) reflect.Value {
+	for v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface {
+		v = v.Elem()
+	}
+	return v
+}
+
+func isEmpty(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Array, reflect.Map, reflect.Slice, reflect.String:
+		return v.Len() == 0
+	case reflect.Struct:
+		return false
+	}
+	return v.IsZero()
+}
+
+type structField struct {
+	index     []int
+	omitEmpty bool
+}
+
+type structFields struct{ byName map[string]structField }
+
+var structCache sync.Map
+
+var (
+	jsonMarshaler = reflect.TypeFor[json.Marshaler]()
+	textMarshaler = reflect.TypeFor[encoding.TextMarshaler]()
+)
+
+// isScalar is true for the types with their own JSON, e.g. time.Time
+func isScalar(t reflect.Type) bool {
+	pointer := reflect.PointerTo(t)
+	return pointer.Implements(jsonMarshaler) || pointer.Implements(textMarshaler)
+}
+
+func fieldsOf(t reflect.Type) *structFields {
+	if fields, found := structCache.Load(t); found {
+		return fields.(*structFields)
+	}
+
+	fields := &structFields{map[string]structField{}}
+	if !isScalar(t) {
+		addFields(fields, t, nil, map[reflect.Type]bool{})
+	}
+	cached, _ := structCache.LoadOrStore(t, fields)
+	return cached.(*structFields)
+}
+
+func addFields(fields *structFields, t reflect.Type, parent []int, visited map[reflect.Type]bool) {
+	if visited[t] {
+		return
+	}
+	visited[t] = true
+	defer delete(visited, t)
+
+	for i := range t.NumField() {
+		field := t.Field(i)
+		tag := field.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+
+		name, options, _ := strings.Cut(tag, ",")
+		index := append(append([]int{}, parent...), i)
+
+		if field.Anonymous && name == "" {
+			embedded := field.Type
+			if embedded.Kind() == reflect.Pointer {
+				embedded = embedded.Elem()
+			}
+			if embedded.Kind() == reflect.Struct {
+				// the exported fields of an unexported struct are also part of the JSON
+				if field.IsExported() || field.Type.Kind() == reflect.Struct {
+					addFields(fields, embedded, index, visited)
+				}
+				continue
+			}
+		}
+
+		if !field.IsExported() {
+			continue
+		}
+		if name == "" {
+			name = field.Name
+		}
+		if other, found := fields.byName[name]; !found || len(index) < len(other.index) {
+			fields.byName[name] = structField{index, strings.Contains(","+options+",", ",omitempty,")}
+		}
+	}
+}

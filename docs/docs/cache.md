@@ -2,122 +2,32 @@
 sidebar_position: 4
 ---
 
-# Compiler Cache
+# Cache
 
-## Uso
-### Simple
-La forma simple para utilizar un cache es tener
-una instancia de `CacheStore`, esta debe ser capaz
-de funcionar con `string` tanto como clave interna y
-externa, de otra manera necesitará un `CachePolicy`
+A query compiles in microseconds, so most APIs don't need a cache. It's useful to avoid sending the same query many times
+(see [persisted queries](#persisted-queries)).
 
-```javascript
-import { qmapCreator } from "@qmap/engine"
-import { InMemoryCache } from "mycachelib" // paquete ficticio
-
-const qmap = qmapCreator({
-    cache: new InMemoryCache()
-})
-```
-
-Véase [CacheStore qué es?](#cachestore)
-
-### Utilizando `CachePolicy`
-- Véase [CacheStore qué es?](#cachestore)
-- Véase [CachePolicy qué es?](#cachepolicy)
+The engine doesn't include an implementation, only the classes to create one. In [Go](./go) it's an interface with `Get`
+and `Set`.
 
 ```javascript
-import { qmapCreator } from "@qmap/engine"
-import { InMemoryCache, FifoCache, HashCache } from "mycachelib" // paquete ficticio
-
-const cache = new InMemoryCache()
-    .accept(new HashCache().pipe(new FifoCache(100)))
+import { qmapCreator, chain } from "@qmap/engine"
+import { InMemoryCache, FifoCache, HashCache } from "./my-cache"
 
 const qmap = qmapCreator({
-    cache
+    cache: new InMemoryCache().accept(chain(new HashCache(), new FifoCache(100)))
 })
 ```
 
-En este caso la política principal es el `HashCache` y será
-el que recibirá la query pura, luego el **hash de la query**
-llegará al `FifoCache` que tiene el rol de sólo mantener
-**100** queries y utilizará `FIFO` como política de reemplazo,
-por último el valor llegará al `InMemoryCache` que es el
-`CacheStore` y este se encargará de tener las queries en
-memoria.
+The query goes to `HashCache`, which gives its hash to `FifoCache`, which keeps only the last 100. `InMemoryCache` saves
+the compiled query.
 
-- Implentación de [HashCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/HashCache.ts)
-- Implentación de [FifoCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/FIFOCache.ts)
-- Implentación de [InMemoryCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/InMemoryCache.ts)
-
-### HashCache example
-- véase [HashCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/HashCache.ts)
-
-Si por ejemplo se quiere evitar enviar las queries por medio de **query strings** o
-minimizar el tamaño se podría optar por tener una implementación
-similar a lo siguiente (este ejemplo simula un API).
-
-```typescript
-// paquetes ficticios
-import { qmap } from "mypackage"
-import { HashCache } from "mycachelib"
-import { getProducts } from "myusecaselib"
-
-function getHashCache() {
-    const cache = qmap.cache
-
-    if (!cache) {
-        throw new Error("No cache!")
-    }
-
-    return cache.getMainPolicy<HashCache>()
-}
-
-app.get("/query/:hash", (req, res) => {
-    const hashCache = getHashCache()
-
-    res.json({
-        incache: hashCache.hasKey(req.params.hash)
-    })
-}) // preguntar si el hash está registrado
-
-app.post("/query", (req, res) => {
-    const hashCache = getHashCache()
-
-    const query = req.body.query
-    const hash = hashCache.computeAndSave(query, { query })
-
-    res.json({
-        hash
-    })
-}) // registrar la query
-
-app.get("/products", (req, res) => {
-    const hash = req.query.hash
-
-    // fallará si no tiene el hash en cache
-    const { apply } = qmap(hash, { mode: "only-cache" })
-
-    const products = getProducts()
-
-    res.json(apply(
-        { status: "success", data: { products } },
-        { over: ["data"] }
-    ))
-})
-```
+:::caution
+The clients write the queries, so always limit the size of the cache.
+:::
 
 ## CacheStore
-### Qué es?
-Este componente debe encargarse de guardar la información,
-es recomendable no agregar comportamientos específicos, ya
-que esto se puede realizar mediante `CachePolicy`.
-
-- Un ejemplo es [InMemoryCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/InMemoryCache.ts) que únicamente se encarga
-de tener los valores en memoria.
-
-### Creación
-Se debe heredar a `CacheStore`
+Saves the values. Extend `CacheStore`, and leave the rest of the behavior to the policies:
 
 ```typescript
 import { CacheStore } from "@qmap/engine"
@@ -127,81 +37,54 @@ export default class InMemoryCache extends CacheStore<string> {
 }
 ```
 
-- Es preferible que el método `_hasKey` no de excepciones
-
-### Agregar `CachePolicy`
-Para agregar políticas al store, se utiliza `accept`
-```javascript
-const cache = new InMemoryCache().accept(policy)
-```
+- Example: [InMemoryCache](https://github.com/gbenm/qmap/blob/main/packages/engine/src/cache/__testing__/InMemoryCache.ts)
+- `_hasKey` shouldn't throw errors.
+- `accept(policy)` adds the policies.
 
 ## CachePolicy
-### Qué es?
-Este componente se encarga de gestionar o transformar las
-llaves, **no debería** guardar los valores explicitamente
-sino dejar que su `cache` maneje este procedimiento. Ejemplos:
-
-- [HashCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/HashCache.ts)
-- [FifoCache](https://github.com/gbenm/qmap/blob/main/src/cache/__testing__/FIFOCache.ts)
-
-### Creación
-Se debe heredar a `CachePolicy`
+Manages the keys, or changes them, but doesn't save the values. Extend `CachePolicy<ExternalKey, InternalKey>`:
 
 ```typescript
 import { CachePolicy } from "@qmap/engine"
 
 export default class MyCachePolicy extends CachePolicy<string, number> {
+    private keyMap: { [k: number]: unknown } = {}
+
+    save(key: string, data: unknown): number {
+        const innerKey = key.length
+        this.keyMap[innerKey] = this.cache.save(innerKey, data)
+        return innerKey
+    }
+
     //...
 }
 ```
 
-- Es preferible que el método `hasKey` no de excepciones
+- Examples: [HashCache](https://github.com/gbenm/qmap/blob/main/packages/engine/src/cache/__testing__/HashCache.ts) and [FifoCache](https://github.com/gbenm/qmap/blob/main/packages/engine/src/cache/__testing__/FIFOCache.ts)
+- `save` receives the external key and returns the internal one. `update`, `remove`, `hasKey` and `lookup` receive the
+  internal one.
+- A policy that only manages the space, like FIFO or LRU, uses the same key: `CachePolicy<T, T>`.
+- `hasKey` shouldn't throw errors.
 
-- `save` toma un clave externa y la transforma a una clave interna, en ejemplo anterior debe mappear una clave `string` a `number` la que será usada dentro del propio cache
+### Join policies
+`chain(a, b, c)` calls them in that order, and then the store. It's the same as `a.pipe(b.pipe(c))`. Calling `pipe` twice
+on the same policy replaces the next one.
 
-    ```typescript
-    import { CachePolicy } from "@qmap/engine"
+## Persisted queries
+The client sends the query once and then uses its hash:
 
-    export default class MyCachePolicy extends CachePolicy<string, number> {
-        private keyMap: { [k: number]: unknown } = {}
+```typescript
+const hashCache = qmap.cache.getMainPolicy<HashCache>()
 
-        save(key: string, data: unknown): number {
-            const innerKey = key.length
-            const nextCacheKey = this.cache.save(innerKey, data)
-            this.keyMap[innerKey] = nextCacheKey
-            return innerKey
-        }
-    }
-    ```
+app.post("/queries", (req, res) => {
+    const { query } = req.body
+    res.json({ hash: hashCache.computeAndSave(query, { query }) })
+})
 
-    No es necesario transformar la key, se puede tener un `CachePolicy<T, T>` y
-    devolver la misma clave de tipo `T`, por ejemplo un FIFO, LRU, etc. No
-    necesitan transformar las claves sólo gestionar el espacio
+app.get("/products", (req, res) => {
+    // throws an error if the hash isn't in the cache
+    const { apply } = qmap(req.query.hash, { mode: "only-cache" })
 
-- `update`, `remove`, `hasKey` y `lookup` utilizan el innerKey, en este caso `number`
-
-### Encadenar políticas
-Se utiliza el método `pipe` este devuelve la misma instancia, por lo que
-llamar `pipe` varias veces sólo sutituye el siguiente en la cadena, se debe tener cuidado.
-
-#### Encadenar 2 instancias
-```javascript
-const hashCachePolicy = new HashCache().pipe(new FifoCache(100))
+    res.json(apply(getProducts()))
+})
 ```
-
-#### Encadenar más de 2 instancias
-```javascript
-const hashCachePolicy = hashCache.pipe(fifo.pipe(other))
-```
-El orden de en que ocurren las llamadas es `hashCache ->  fifo -> other -> store`
-
-### Usar `chain`
-Para no utilizar `pipe` directamente se puede utilizar `chain`
-
-```javascript
-import { chain } from "@qmap/engine"
-
-const hashCache = chain(new HashCache(), new FifoCache(100), new OtherPolicy())
-```
-
-El orden de en que ocurren las llamadas es `Hash ->  Fifo -> OtherPolicy -> CacheStore`

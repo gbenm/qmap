@@ -9,27 +9,27 @@ type FeatureItem = {
 
 const FeatureList: FeatureItem[] = [
   {
-    title: "Declarativo",
+    title: "Ask for what you need",
     description: (
       <>
-        Seleccione y manipule al JSON mediante <b>queries</b>
+        Select, rename and transform the JSON with short <b>queries</b>
       </>
     ),
   },
   {
-    title: "Control sobre los datos",
+    title: "The server is in control",
     description: (
       <>
-        Agregue <b>schemas</b> para limitar
-        los datos que se pueden consumir
+        Declare a <b>schema</b> for each role to limit
+        the data that it can see
       </>
     ),
   },
   {
-    title: "Evite el over fetching mientras que agiliza las peticiones",
+    title: "Skip the work that nobody asked for",
     description: (
       <>
-        Vea que es lo que se debe incluir y agreguelo si es necesario
+        <b>includes</b> tells you what the response needs, before you query the database
       </>
     ),
   },

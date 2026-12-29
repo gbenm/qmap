@@ -1,0 +1,66 @@
+# qmap
+
+> Query language that lets the client of a REST API choose the fields of a JSON response. Engines for Node.js
+> (@qmap/engine) and Go (github.com/gbenm/qmap/go) with the same results, and a typed client (@qmap/client).
+
+## Write a query
+
+Input: { "id": 1, "name": "Pencil", "price_cents": 250, "tags": ["a"], "provider": { "id": 7, "name": "ACME" }, "items": [{ "id": 1, "name": "x" }] }
+
+| Goal | Query | Result |
+|---|---|---|
+| Select | `{ id, name }` | {"id":1,"name":"Pencil"} |
+| Nested, objects and lists | `{ provider { name }, items { id } }` | {"provider":{"name":"ACME"},"items":[{"id":1}]} |
+| Flatten | `{ provider.name }` | {"provider_name":"ACME"} |
+| Rename | `{ title: name }` | {"title":"Pencil"} |
+| New object | `{ info: { id, name } }` | {"info":{"id":1,"name":"Pencil"}} |
+| Function of the server | `{ price: currency(price_cents) }` | {"price":"$2.50"} |
+| Function with each item | `{ tags: upperCase(tags[]) }` | {"tags":["A"]} |
+| Function with literals | `{ items: take(items, 1) { name } }` | {"items":[{"name":"x"}]} |
+| All except a field | `{ ..., !provider, !items, !price_cents }` | {"id":1,"name":"Pencil","tags":["a"]} |
+| Field of the root in a nested object | `{ provider { name, product: &.name } }` | {"provider":{"name":"ACME","product":"Pencil"}} |
+| Reuse a selection | `{ ~c { id, name }, provider { ...c }, items { ...c } }` | {"provider":{"id":7,"name":"ACME"},"items":[{"id":1,"name":"x"}]} |
+| Value of the current result | `{ title: name, upper: upperCase(%{title}) }` | {"title":"Pencil","upper":"PENCIL"} |
+
+Rules:
+- The query goes between braces, and the fields are separated with commas.
+- `"text"` is a field name. A string literal is `@{"text"}`, and it's only valid as an argument.
+- Variables: `take(items, @count)`. The server decides their values.
+- `product { id }` selects a field of the input, `product: { id }` creates an object.
+- A missing field is null, it isn't an error.
+- Only the functions that the server declares exist. If one is unknown, the error lists the available ones.
+- Limits by default: 10000 characters, 20 levels, 1000 nodes.
+
+## Send it
+
+QUERY /products/1 with Content-Type: text/plain and the query as the body. If it isn't supported, use
+GET /products/1?query= with the query encoded with encodeURIComponent. An invalid query is a 400 with { "errors": [] },
+the messages say the line, the column and what was expected.
+
+## Use it in a Node.js server
+
+```javascript
+import { qmapCreator } from "@qmap/engine"
+
+// once
+const qmap = qmapCreator({
+  functions: { currency: (cents) => `$${(cents / 100).toFixed(2)}` },
+  schemas: "{ admin { ... }, client { id, name, price_cents, provider { name } } }"
+})
+
+// for each request
+const { errors, includes, apply } = qmap(query, { schema: user.role })
+if (errors) return respond(400, { errors })
+const product = await findProduct(id, { withProvider: includes(["provider"]) })
+respond(200, apply(product))
+```
+
+- Always check errors before apply, and use a schema if the data has something private.
+- includes receives the path in the data of the server, not in the response, and ignores the lists.
+- If includes returns false, omitting that field doesn't change the result.
+
+## More
+- [Documentation](https://gbenm.github.io/qmap/docs/intro)
+- [Go](https://gbenm.github.io/qmap/docs/go)
+- [Client for TypeScript](https://gbenm.github.io/qmap/docs/client)
+- [Migrate from version 1](https://gbenm.github.io/qmap/docs/migration-v2)

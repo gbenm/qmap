@@ -2,98 +2,178 @@
 
 ![NPM](https://img.shields.io/npm/l/@qmap/engine)
 ![npm](https://img.shields.io/npm/v/@qmap/engine)
-![AppVeyor](https://img.shields.io/appveyor/build/gbenm/qmap)
-![Testspace pass ratio](https://img.shields.io/testspace/pass-ratio/gbenm/gbenm:qmap/main)
 
-Es un motor para manipulación JSON.
+**Let the clients of your REST API choose the fields they get, without losing control of what they can see.**
 
-![Demo](./demo.gif)
+Your endpoint returns this, and most screens need two fields:
 
-## Contenido
-- [Capacidades](#capacidades)
-- [Motivación](#motivación)
-- [Changelog](#changelog)
-
-## Capacidades
-- Limitación por medio de `schemas`
-- Predefinición de queries, por medio de `queries`
-- Declaración de funciones, por medio de `functions`
-- Selección de campos
-- Renombrar campos
-- Reutilización de queries
-- Accesos a campos internos (para aplanarlos o utilizarlos
-    en una función)
-- Funciones con o sin variables
-- La capacidad de aplicar `array queries`
-    - Selección
-    - Acceso
-    - Se pueden aplicar las funciones a los elementos
-        del array.
-
-> Documentación de [qmap](https://gbenm.github.io/qmap/)
-
-## Motivación
-JSON es una de las formas más ampliamente utilizadas para
-intercambiar información mediante HTTP, una característica
-con la que se debe lidiar es qué información se debe mandar
-como respuesta, las aplicaciones consumen la información
-de muchas maneras y eso resulta en que a veces no es necesaria
-toda la que nos pueda entregar un endpoint,
-para llevar esto, simplemente se puede ignorar
-y siempre obtener toda la información (en caso de ser utilizadas
-con datos móviles es un derroche), o tal vez crear filtros con
-los que se pueda minimizar el problema, la cuestión, es que esto
-provoca tener que mantener más código.
-
-QMap permite por medio de la declaración de queries manipular
-el contenido del JSON, dando flexiblilidad a lo que
-se puede consumir de un endpoint (la forma en
-que se envía la query depende del desarrollador, por ejemplo,
-para un endpoint GET simplemente puede mandarse como un query string,
-además que si es `null` **qmap** devuelve el mismo objeto,
-es decir que no lo modifica), también
-agrega el poder de restringir y disminuir el tamaño
-de las queries. El lado de la restricción se obtiene al declarar
-`schemas` (opcionales) que indican un límite sobre lo que se
-puede extraer del JSON, por ejemplo al indicarle que use el
-schema **user** la información disponible sería diferente a la
-que si usara **admin** (los nombres los define el desarrollador,
-véase [schemas](#utilizando-schemas)), esto da la flexibilidad
-de cambiar de un enfoque de "se incluyen los datos
-porque el rol así lo define" a un "se debe incluir
-la información?" y ya es la librería la que se encarga
-de filtrar la información que puede o no consultar. Por otra parte
-la disminución del tamaño es consecuencia de que en el lado del
-servidor se pueden declarar queries, el cliente puede realizar
-una consulta sobre una query ya definida y sólo modificar
-lo que le interese (véase [queries](#utilizando-queries)).
-
-Otro problema puede nacer al consumir APIs de terceros, por ejemplo,
-si esta devuelve:
 ```json
 {
-  "id": "1",
-  "price": 2.3,
-  "description": "..."
+  "id": 1,
+  "name": "Pencil",
+  "price_cents": 250,
+  "cost_cents": 90,
+  "provider": { "id": 7, "name": "ACME", "phone": "555-0101" }
 }
 ```
-pero el sistema únicamente necesita el precio para poderlo
-mostrar, puede de una forma declarativa transformarlo a:
+
+With qmap the client sends a query with what it needs:
+
+```
+{
+  name,
+  price: currency(price_cents)
+}
+```
+
+And gets only that:
+
+```json
+{ "name": "Pencil", "price": "$2.50" }
+```
+
+![The client asks for some fields and the API responds only with them](./docs/static/img/demos/select.svg)
+
+## Skip the work that nobody asked for
+`includes` tells you if the response needs a field *before* you query the database. It takes the query, the role and
+the renamed fields into account, so there is a join only when somebody needs it.
+
 ```javascript
-const query = `{ currency(price) }`
+const { includes, apply } = qmap(query, { schema: user.role })
 
-const result = {
-  "price": "$2.30"
-}
+const product = await findProduct(id, {
+  withProvider: includes(["provider"])
+})
 ```
 
-> Puede consultar [Uso](#uso) para más información.
+![There is a join only if the query asks for the provider](./docs/static/img/demos/includes.svg)
 
-En la documentación se toma el enfoque de consumo
-de información por medio de HTTP, pero la librería
-no depende de nada del protocolo, por lo que puede
-usarla dónde prefiera, siempre y cuándo exista
-un JSON al cuál modificar.
+## Limit what each role can see
+The `schemas` live in the server. The same query returns only what the role allows.
 
-## Changelog
-Visite [changelog](./CHANGELOG.md)
+![The same query with the roles admin and client](./docs/static/img/demos/schemas.svg)
+
+## Server
+### Node.js
+```bash
+npm install @qmap/engine
+```
+
+No dependencies, and it works with any framework.
+
+```javascript
+import express from "express"
+import { qmapCreator } from "@qmap/engine"
+
+// once, when the server starts
+const qmap = qmapCreator({
+  functions: {
+    currency: (cents) => `$${(cents / 100).toFixed(2)}`
+  },
+  schemas: `{
+    admin { ... },
+    client { id, name, price_cents, provider { name } }
+  }`
+})
+
+async function getProduct(req, res) {
+  const { errors, includes, apply } = qmap(req.body ?? req.query.query, {
+    schema: req.user.role
+  })
+
+  if (errors) {
+    return res.status(400).json({ errors })
+  }
+
+  const product = await findProduct(req.params.id, {
+    withProvider: includes(["provider"])
+  })
+
+  res.json(apply(product))
+}
+
+// Express 5
+app.query("/products/:id", express.text(), getProduct)
+app.get("/products/:id", getProduct)
+```
+
+Without a query, the response has everything that the schema allows.
+
+### Go
+```bash
+go get github.com/gbenm/qmap/go
+```
+
+The same language with the same results. It reads maps and structs, by their `json` names.
+See the [Go guide](https://gbenm.github.io/qmap/docs/go).
+
+```go
+query, err := q.Compile(body, qmap.WithSchema(user.Role))
+if err != nil {
+	http.Error(w, err.Error(), http.StatusBadRequest)
+	return
+}
+
+product := findProduct(id, query.Includes("provider"))
+result, err := query.Apply(product)
+```
+
+## Client
+Any HTTP client works, the query is only text:
+
+```javascript
+const response = await fetch("/products/1", {
+  method: "QUERY",
+  headers: { "Content-Type": "text/plain" },
+  body: "{ name, price: currency(price_cents) }"
+})
+```
+
+With TypeScript, [`@qmap/client`](https://gbenm.github.io/qmap/docs/client) reads the text of the query to know the type
+of the response. There is no code generation, and it weighs less than 1 kB:
+
+```typescript
+import { createClient } from "@qmap/client"
+
+const api = createClient<{ "/products/:id": Product }, { currency: string }>({ baseUrl })
+
+const product = await api("/products/:id", "{ name, price: currency(price_cents) }", { params: { id: 1 } })
+//    ^ { name: string, price: string }
+
+api("/products/:id", "{ nam }", { params: { id: 1 } })
+//                   ^ The field "nam" doesn't exist
+```
+
+## Why `QUERY` instead of `GET` or `POST`
+The HTTP method [`QUERY`](https://www.rfc-editor.org/rfc/rfc10008) (RFC 10008) fits qmap: it's safe, idempotent and
+cacheable like `GET`, but the query goes in the body like in `POST`.
+
+If your proxy, CDN or client doesn't support it yet, use `GET` and always encode the query, because `&`, `#`, `%` and `+`
+mean something else in a URL:
+
+```javascript
+fetch(`/products/1?query=${encodeURIComponent(query)}`)
+```
+
+## Queries come from outside
+- An invalid query is reported in `errors`, and it's never applied partially.
+- There are [limits](https://gbenm.github.io/qmap/docs/create-instance#limits) of length, depth, nodes and operations,
+  enabled by default.
+- Always use a `schema` if the object has data that the client must not see.
+
+## When to use something else
+- To transform JSON inside your own code, use [JSONata](https://jsonata.org) or plain JavaScript.
+- For a typed graph across many services, use GraphQL.
+
+## More
+- [Documentation](https://gbenm.github.io/qmap/): all the syntax, predefined queries and cache
+- [llms.txt](https://gbenm.github.io/qmap/llms.txt): the language in one page, for AI agents
+- [Migrate to version 2](https://gbenm.github.io/qmap/docs/migration-v2) ·
+  [Documentation of version 1](https://gbenm.github.io/qmap/docs/1.x/intro) (Spanish)
+- [Changelog](./packages/engine/CHANGELOG.md)
+
+This repository has both engines and the client. They share the cases in [`spec`](./spec), so they always do the same.
+Read [AGENTS.md](./AGENTS.md) before you change something.
+
+## Support the project
+If qmap saves you time, you can [buy me a coffee ☕️](https://buymeacoffee.com/gbenm).

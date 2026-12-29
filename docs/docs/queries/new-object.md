@@ -3,24 +3,7 @@ sidebar_position: 7
 ---
 
 # New object
-
-Permite definir una agrupación de queries y nombrarla.
-
-## Notación
-Se agrega un [rename](./rename) al inicio y luego unas
-llaves `{}` que contienen las queries.
-
-```javascript
-const query = `{
-    NAME: {
-        query1,
-        query2
-    }
-}`
-```
-
-## Ejemplo
-Considerando lo siguiente:
+Groups fields in an object that the input doesn't have.
 
 ```javascript
 const input = {
@@ -28,11 +11,7 @@ const input = {
     product_id: 200,
     product_name: "My Product"
 }
-```
 
-Aplicando esta query:
-
-```javascript
 const query = `{
     id: tid,
     product: {
@@ -40,24 +19,19 @@ const query = `{
         name: product_name
     }
 }`
-```
 
-Se obtiene esto:
-
-```javascript
 const result = {
     id: 1920,
-    produt: {
+    product: {
         id: 200,
         name: "My Product"
     }
 }
 ```
 
-:::info
-El scope de `new object` es el mismo que el de dónde se define, por lo que para el
-índice es lo mismo que si se hubieran definido en el mismo objeto.
-`includes(["tid"])`, `includes(["product_id"])`, `includes(["product_name"])`, serán
-verdadero, mientras que `includes(["product"])` es falso ya que simplemente se hizo
-una agrupación con ese nombre, más no se consultó `product` de la entrada.
+:::caution
+The `:` is important. `product { ... }` selects a field `product` of the input, and `product: { ... }` creates it.
 :::
+
+For [`includes`](../instance#includes), the fields are the ones of the input: `includes(["product_id"])` is `true` and
+`includes(["product"])` is `false`.

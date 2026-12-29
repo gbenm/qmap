@@ -1,0 +1,42 @@
+{
+  "name": "@qmap/client",
+  "version": "0.1.0",
+  "description": "Typed client for the APIs that use qmap",
+  "author": "Josué Galeano",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gbenm/qmap.git",
+    "directory": "packages/client"
+  },
+  "homepage": "https://gbenm.github.io/qmap/",
+  "keywords": [
+    "qmap",
+    "client",
+    "http",
+    "query",
+    "fetch",
+    "typescript"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && tsc -p test && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^4.6.3"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ]
+}

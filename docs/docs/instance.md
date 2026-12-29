@@ -2,184 +2,101 @@
 sidebar_position: 3
 ---
 
-# La instancia
-Es devuelta por `qmapCreator` y se encarga de compilar la
-query y devolver funciones de ayuda.
+# Use an instance
 
-## Args
 ```javascript
-function qmap(query, options) {
-    //
-}
+const { errors, includes, apply } = qmap(query, { schema, variables })
 ```
-### `query`
-Es el string que representa su query, también es posible pasar
-`null` y `undefined` que representan que no se hará ninguna
-transformación (`""`, `"{}"` también representan lo mismo)
 
-### `options`
-Es un objeto opcional que permite definir el `schema` y las `variables` por default
-(ambos pueden ser sobreescritos), **schema** le hace saber a la función cuál de los
-[schemas](./create-instance#schemas) debe utilizar para filtrar la información
-y **variables** sirven para dar valores a las variables en las [funciones](./queries/functions).
+`qmap` compiles the query of the client. `null`, `undefined`, `""` and `"{}"` mean everything that the schema allows.
 
-:::caution Importante
-Si sobreescribe el `schema` en la función `apply` debe sobreescribirlo en la función
-`includes`, ya que sino van a diferir en comportamiento.
-:::
+| Option | |
+|---|---|
+| `schema` | which [schema](./create-instance#schemas) limits the query |
+| `variables` | values for the [variables](./queries/functions#arguments) of the query |
+| `mode` | the [mode](./create-instance#mode) for this query |
 
-## Al ejecutar
+## `errors`
+The mistakes of the query, or `undefined`. Return them to the client, they say what to change:
+
 ```javascript
-const qmap = qmapCreator()
+const { errors } = qmap("{ id, name")
+// ['line 1, col 10: unexpected end of query, expected "," or "}"']
+```
 
-const { errors, apply, includes } = qmap(`{
-    [ upperCase(products.name) ],
-    transaction.providers.id,
-    take([ currency([ add(ids, @offset) ]) ], @quantity)
-}`, {
-  variables: {
-    quantity: 1,
-    offset: 300,
-  }
+If there are errors, `apply` throws an error and `includes` returns `false`.
+
+## `includes`
+Tells you if the result needs a field of your data. Use it before you fetch the data, to avoid joins, requests and
+expensive calculations.
+
+![There is a join only if the query asks for the provider](/img/demos/includes.svg)
+
+```javascript
+const { includes, apply } = qmap(req.body, { schema: user.role })
+
+const product = await db.product.find(id, {
+  columns: ["id", "name", "price_cents"].filter(column => includes([column])),
+  join: { provider: includes(["provider"]) }
 })
+
+res.json(apply(product))
 ```
 
-La ejecución de la función de compilación devuelve
-un objeto que contiene: `errors`, `apply` e `includes`.
-
-### `errors`
-Es un array con los errores al compilar la query, es `undefined` si no hay errores.
-```javascript
-import { qmapCreator } from "@qmap/engine"
-const qmap = qmapCreator()
-const { errors } = qmap("{ id, name }")
-```
-### `includes`
-Es una función que permite comprobar si el `path`
-(dónde está alojado un objeto dentro del JSON)
-se debe agregar. Respeta a los `schemas` y a las
-`queries` de `qmapCreator`, por lo que no importa si
-está en la query que se compiló con la función `qmap`,
-si el schema o la query no lo tienen,
-el resultado será `false`. Existe un segundo
-parámetro (opcional) que sirve para sobreescribir
-el schema, si en `apply` declara nuevamente el
-`schema` asegurese de sobreescribirlo también en
-`includes`.
+The argument is the path in **your data**, not in the response:
 
 ```javascript
-import { qmapCreator } from "@qmap/engine"
-const qmap = qmapCreator()
-
 const { includes } = qmap(`{
-    product {
-        provider {
-            account
-        }
+    title: name,
+    products {
+        provider { account }
     }
 }`)
 
-// se necesita un array que representa el camino hacia lo
-// que se pregunta
-includes(["product"]) // true
-includes(["product", "provider"]) // true
-includes(["product", "provider", "account"]) // true
-includes(["product", "provider", "id"]) // false
+includes(["name"]) // true, it's used with another name
+includes(["title"]) // false, your data doesn't have it
+includes(["products", "provider"]) // true, the lists don't count
+includes(["products", "provider", "account"]) // true
+includes(["products", "provider", "id"]) // false
 ```
 
-:::info
-`includes` utiliza un índice que se genera en compilación,
-si se tiene `schemas` o `queries` se realiza la búsqueda
-primero en el indice de `schemas`, luego en el de `queries`
-y por último sobre la query actual.
+- If it's `false`, you can omit the field: the result will be the same.
+- It follows the schema, the [predefined query](./create-instance#queries) and the query of the client, also if they
+  rename the fields.
+- The arguments of the functions are needed completely. Use [`#{}`](./queries/index-select) if a function only needs
+  some fields.
+- It's cheap: the needs are calculated once per query, and then each call takes nanoseconds.
+
+:::caution
+If you use another `schema` in `apply`, use the same one in `includes`: `includes(["provider"], { schema })`.
 :::
 
-:::note
-La intención de esta función es que se puedan realizar
-operaciones de forma condicional, por ejemplo agregar
-un join si es necesario (ayuda a cambiar el enfoque
-en el caso de tener diferentes niveles de acceso a la información).
-:::
-
-### `apply`
-Es la función que trasforma el JSON, recibe como
-primer argumento el JSON objetivo, y como segundo (opcional)
-las opciones, que es el objeto dónde se pueden agregar las
-variables, sobreescribir el `schema` (cuidado con
-sobreescribir el schema, asegúrese de hacerlo en ambos, `apply` e `includes`)
-e indicar en dónde se debe aplicar las transformaciones.
-
-:::note
-Las variables pueden tener cualquier tipo de dato.
-:::
+## `apply`
+Returns the result, the input isn't modified. It accepts an object or a list of objects.
 
 ```javascript
-import { qmapCreator } from "@qmap/engine"
-
 const qmap = qmapCreator({
   functions: {
-    concat: (...strs) => strs.join("")
-  },
-  schemas: `{
-    user {
-      name
-    }
-  }`
-})
-
-const { apply } = qmap(`{
-  id,
-  name,
-  label: concat(id, @separator, name)
-}`, {
-  variables: {
-    separator: "@"
+    concat: (...texts) => texts.join("")
   }
 })
 
-const input = {
-    id: 1,
-    name: "test",
-    other: "other"
-}
-
-const result = apply(input)
-// result is { id: 1, name: 'test', label: '1@test' }
-
-const otherResult = apply(input, {
-  schema: "user",
-  variables: {
-    separator: "-"
-  }
+const { apply } = qmap("{ id, label: concat(id, @separator, name) }", {
+  variables: { separator: "@" }
 })
-// result is { id: null, name: 'test', label: '-test' }
+
+apply({ id: 1, name: "test", other: "other" })
+// { id: 1, label: '1@test' }
 ```
 
-#### `over` option
-Es un arreglo de strings que indican el path para
-llegar al lugar dónde se deben aplicar las transformaciones,
-por ejemplo `["request", "data"]` se aplica a `input.request.data`
+The second argument replaces the `schema` or the `variables` only for this call.
+
+### `over`
+Path of the value to change, if it's inside of another object. It modifies the object and returns it:
 
 ```javascript
-import { qmapCreator } from "@qmap/engine"
+const { apply } = qmap("{ id }")
 
-const qmap = qmapCreator()
-
-const { apply } = qmap(`{
-  id,
-  name,
-}`)
-
-const input = {
-  status: "success",
-  data: {
-    id: 1,
-    name: "test",
-    other: "other"
-  }
-}
-
-const result = apply(input, { over: ["data"] })
-// result is { data: { id: 1, name: 'test' } }
-
+apply({ status: "success", data: { id: 1, name: "test" } }, { over: ["data"] })
+// { status: "success", data: { id: 1 } }
 ```

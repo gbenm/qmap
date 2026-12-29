@@ -2,8 +2,8 @@
 sidebar_position: 2
 ---
 # Access
-Permite aplanar el JSON, también puede ser útil para usarse
-con las funciones.
+Read an inner field to get a flat result.
+
 ```javascript
 const query = `{
     product.name,
@@ -11,7 +11,7 @@ const query = `{
         id, name
     }
 }`
-// el resultado será
+
 const result = {
     product_name: "...",
     transaction_provider: {
@@ -20,39 +20,31 @@ const result = {
     }
 }
 ```
-- Admite cualquier nivel de acceso
-- El nombre por defecto es la concatenación de
-los valores separados por punto.
-- Se permite utilizar las claves con comillas (`""`)
-- Funciona en arrays, e.g.
+
+- The default name joins the fields with `_`. Use [rename](./rename) to change it.
+- It accepts any number of levels, and names with quotes.
+
+## Lists
+It reads each item of a list:
+
 ```javascript
 const input = {
     products: [
         { name: "pencil" },
         { name: "paper" },
-    ],
-    transaction: {
-        providers: [
-            { id: 1, name: "test" },
-        ]
-    }
+    ]
 }
 
 const query = `{
-    products.name,
-    transaction.providers.id
+    products.name
 }`
 
-// el resultado será
 const result = {
-    products_name: [ 'pencil', 'paper' ],
-    transaction_providers_id: [ 1 ]
+    products_name: [ 'pencil', 'paper' ]
 }
 ```
 
-Cualquier clave puede referirse a un arreglo y no se restringe
-la cantidad de arreglos admitidos, tenga cuidado de no resultar
-con arreglo de arreglos, si esto no es lo que necesita.
+A list inside of another one gives a list of lists:
 
 ```javascript
 const input = {
@@ -65,24 +57,4 @@ const input = {
 const query = `{
   result: objects.objects.value
 }` // { result: [ [ 10, 15 ], [ 20, 25 ] ] }
-```
-
-Tampoco requiere que los datos sean del mismo tipo
-(por favor, no se asuste xD):
-
-```javascript
-const input = {
-  objects: [
-    {
-      objects: [
-        { value: 10 }, { values: [{ value: 40 }] }
-      ]
-    },
-    { objects: { values:  { value: 30 }  } },
-  ]
-}
-
-const query = `{
-  result: objects.objects.values.value
-}` // { "result": [ [ null, [ 40 ] ],30 ]}
 ```
