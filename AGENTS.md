@@ -57,6 +57,7 @@ Las piezas tienen el mismo nombre y la misma responsabilidad en los dos motores:
 | Qué campos se necesitan (`includes`) | `compiler/indexGenerator`, `engine/instance/usage.ts` | `index.go` |
 | Aplicar la query | `engine/definition` | `eval.go` |
 | Leer los datos | `utils/index.ts` | `values.go` |
+| Objetos del resultado | objetos de JavaScript | `object.go` |
 | API pública | `engine/creator`, `engine/instance` | `qmap.go` |
 
 Los datos pasan por el schema, la query predefinida y la query del cliente. `includes` recorre esa cadena al revés: cada

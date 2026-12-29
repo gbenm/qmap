@@ -147,5 +147,6 @@ curl -X QUERY localhost:8080/products/1 -H "Content-Type: text/plain" -d "{ name
 - `Apply` reads maps, slices and structs. The fields of the structs have their `json` names, and the ones with `json:"-"`
   or without export don't exist for the queries.
 - A struct with its own JSON, like `time.Time`, is a value: it doesn't have fields.
-- The functions receive the values with their type in Go. The numbers in the query are `float64`, and a missing value is
+- The functions receive the values with their type in Go, and an argument with a selection, like `total(product { price })`,
+  is a `*qmap.Object`. The numbers in the query are `float64`, and a missing value is
   `nil`.

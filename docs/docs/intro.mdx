@@ -75,7 +75,7 @@ query.Includes("provider") // false, the join isn't needed
 result, err := query.Apply(map[string]any{
 	"id": 1, "name": "Pencil", "price_cents": 250,
 })
-// map[name:Pencil price:$2.50]
+// in JSON: {"name":"Pencil","price":"$2.50"}
 ```
 
 ```typescript
@@ -124,15 +124,17 @@ The time of each step, with the same query, schema and data in both:
 
 | | Go | TypeScript |
 |---|---|---|
-| Compile the query | 1.8 µs | 6.9 µs |
+| Compile the query | 1.9 µs | 6.6 µs |
 | `includes` | 20 ns | 18 ns |
-| `apply` to an object | 1.1 µs | 0.6 µs |
-| `apply` to a list of 1 000 objects | 1.25 ms | 0.56 ms |
-| A complete request: compile, `includes` and `apply` to an object | 5.3 µs | 9.8 µs |
+| `apply` to an object | 0.9 µs | 0.5 µs |
+| `apply` to a list of 1 000 objects | 0.91 ms | 0.51 ms |
+| The same list, and convert it to JSON | 1.40 ms | 0.60 ms |
+| A complete request: compile, `includes` and `apply` to an object | 5.3 µs | 9.2 µs |
 
-- Go is faster with the small responses, and TypeScript with the long lists. In Go the data are structs, which are read with
-  reflection.
-- Go also uses all the cores in the same process: a complete request every 4.1 µs, or 1.3 µs with `GOGC=800`, because the
+- Go is faster with the small responses, because it compiles the query faster. TypeScript is faster with the long lists:
+  `apply` creates many small objects, which is what the JavaScript engine does best. In Go each value needs memory that
+  the garbage collector cleans later, and the structs are read with reflection.
+- Go also uses all the cores in the same process: a complete request every 4.0 µs, or 1.3 µs with `GOGC=800`, because the
   garbage collector runs less.
 - In both it's little compared with a query to a database, so choose by the language of your server.
 

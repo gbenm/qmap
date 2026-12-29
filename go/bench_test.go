@@ -1,6 +1,7 @@
 package qmap
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 )
@@ -79,6 +80,17 @@ func BenchmarkQMap(b *testing.B) {
 	b.Run("list", func(b *testing.B) {
 		for range b.N {
 			apply(query, list)
+		}
+	})
+	b.Run("json", func(b *testing.B) {
+		for range b.N {
+			result, err := query.Apply(list)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if _, err := json.Marshal(result); err != nil {
+				b.Fatal(err)
+			}
 		}
 	})
 	b.Run("request", func(b *testing.B) {

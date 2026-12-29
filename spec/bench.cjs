@@ -27,6 +27,7 @@ const benchmarks = {
   includes: () => compiled.includes(["provider", "name"]),
   object: () => compiled.apply(one),
   list: () => compiled.apply(list),
+  json: () => JSON.stringify(compiled.apply(list)),
   request: () => {
     const { includes, apply } = compile()
     includes(["provider"])

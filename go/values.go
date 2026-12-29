@@ -3,7 +3,9 @@ package qmap
 import (
 	"encoding"
 	"encoding/json"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -13,7 +15,7 @@ import (
 // normalize returns nil for the values that are null in JSON
 func normalize(value any) any {
 	switch v := value.(type) {
-	case nil, string, bool, float64, int:
+	case nil, string, bool, float64, int, *Object:
 		return value
 	case map[string]any:
 		if v == nil {
@@ -38,6 +40,9 @@ func normalize(value any) any {
 
 // readField returns nil if the value isn't an object or doesn't have the field
 func readField(target any, name string) any {
+	if object, ok := target.(*Object); ok {
+		return object.Get(name)
+	}
 	if object, ok := target.(map[string]any); ok {
 		return normalize(object[name])
 	}
@@ -62,10 +67,16 @@ func readField(target any, name string) any {
 }
 
 // copyFields does nothing if the value isn't an object
-func copyFields(result map[string]any, target any) {
-	if object, ok := target.(map[string]any); ok {
-		for name, value := range object {
-			result[name] = value
+func copyFields(result *Object, target any) {
+	switch object := target.(type) {
+	case *Object:
+		for name, value := range object.All() {
+			result.set(name, value)
+		}
+		return
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(object)) {
+			result.set(name, object[name])
 		}
 		return
 	}
@@ -74,15 +85,19 @@ func copyFields(result map[string]any, target any) {
 	switch v.Kind() {
 	case reflect.Map:
 		if v.Type().Key().Kind() == reflect.String {
-			for entries := v.MapRange(); entries.Next(); {
-				result[entries.Key().String()] = entries.Value().Interface()
+			keys := v.MapKeys()
+			slices.SortFunc(keys, func(a, b reflect.Value) int { return strings.Compare(a.String(), b.String()) })
+			for _, key := range keys {
+				result.set(key.String(), v.MapIndex(key).Interface())
 			}
 		}
 	case reflect.Struct:
-		for name, field := range fieldsOf(v.Type()).byName {
+		fields := fieldsOf(v.Type())
+		for _, name := range fields.names {
+			field := fields.byName[name]
 			value, err := v.FieldByIndexErr(field.index)
 			if err == nil && !(field.omitEmpty && isEmpty(value)) {
-				result[name] = value.Interface()
+				result.set(name, value.Interface())
 			}
 		}
 	}
@@ -91,6 +106,9 @@ func copyFields(result map[string]any, target any) {
 // mapItems calls fn with each item, or returns false if the value isn't a list.
 // With byReference the structs aren't copied, fn receives pointers
 func mapItems(value any, byReference bool, fn func(item any) (any, error)) ([]any, bool, error) {
+	if _, ok := value.(*Object); ok {
+		return nil, false, nil
+	}
 	if list, ok := value.([]any); ok {
 		result := make([]any, len(list))
 		for i, item := range list {
@@ -150,7 +168,10 @@ type structField struct {
 	omitEmpty bool
 }
 
-type structFields struct{ byName map[string]structField }
+type structFields struct {
+	byName map[string]structField
+	names  []string
+}
 
 var structCache sync.Map
 
@@ -170,7 +191,7 @@ func fieldsOf(t reflect.Type) *structFields {
 		return fields.(*structFields)
 	}
 
-	fields := &structFields{map[string]structField{}}
+	fields := &structFields{byName: map[string]structField{}}
 	if !isScalar(t) {
 		addFields(fields, t, nil, map[reflect.Type]bool{})
 	}
@@ -215,7 +236,11 @@ func addFields(fields *structFields, t reflect.Type, parent []int, visited map[r
 		if name == "" {
 			name = field.Name
 		}
-		if other, found := fields.byName[name]; !found || len(index) < len(other.index) {
+		other, found := fields.byName[name]
+		if !found {
+			fields.names = append(fields.names, name)
+		}
+		if !found || len(index) < len(other.index) {
 			fields.byName[name] = structField{index, strings.Contains(","+options+",", ",omitempty,")}
 		}
 	}

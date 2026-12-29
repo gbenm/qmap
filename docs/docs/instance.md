@@ -133,7 +133,7 @@ if err != nil {
 }
 
 result, err := query.Apply(map[string]any{"id": 1, "name": "test", "other": "other"})
-// map[id:1 label:1@test]
+// in JSON: {"id":1,"label":"1@test"}
 ```
 
 ```typescript
@@ -147,6 +147,9 @@ apply({ id: 1, name: "test", other: "other" })
 
 </Languages>
 
+In Go the result is a `*qmap.Object`, or a `[]any` with them. Convert it to JSON as it is, with the fields in the order of
+the query, or read it with `object.Get("name")` and `object.All()`.
+
 If the data is inside of another object, say where. That object **is modified** and returned:
 
 <Languages>
@@ -159,7 +162,7 @@ if err != nil {
 
 response := map[string]any{"status": "success", "data": product}
 result, err := query.ApplyOver(response, "data")
-// map[data:map[id:1] status:success]
+// in JSON: {"data":{"id":1},"status":"success"}
 ```
 
 ```typescript

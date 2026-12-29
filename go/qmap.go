@@ -358,7 +358,8 @@ func (q *Query) Includes(path ...string) bool {
 	return q.usage().index.includes(path)
 }
 
-// Apply returns the selected fields of a map, a struct or a list of them. The input isn't modified,
+// Apply returns the selected fields of a map or a struct in an *Object, or a []any with them if it's a
+// list. Without a query or a schema it returns the same input. The input isn't modified,
 // but the values without a selection are shared with the result
 func (q *Query) Apply(target any) (any, error) {
 	e := &execution{functions: q.engine, variables: q.variables, limit: q.engine.limits.MaxOperations}

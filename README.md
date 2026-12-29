@@ -59,9 +59,9 @@ the limits and the results are the same, and both run the same tests.
 
 | | Go | TypeScript |
 |---|---|---|
-| Compile the query | 1.8 µs | 6.9 µs |
-| `apply` to a list of 1 000 objects | 1.25 ms | 0.56 ms |
-| A complete request with an object | 5.3 µs | 9.8 µs |
+| Compile the query | 1.9 µs | 6.6 µs |
+| `apply` to a list of 1 000 objects | 0.91 ms | 0.51 ms |
+| A complete request with an object | 5.3 µs | 9.2 µs |
 
 [More measurements](https://gbenm.github.io/qmap/docs/intro#performance), and how to repeat them.
 
