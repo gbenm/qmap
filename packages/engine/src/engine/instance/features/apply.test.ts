@@ -1,6 +1,6 @@
-import { qmapCreator } from "@qmap/engine/creator"
+import { createQmap } from "@qmap/engine/creator"
 
-const qmap = qmapCreator({
+const qmap = createQmap({
   functions: {
     upperCase(str: string) {
       return str.toUpperCase()
@@ -159,7 +159,7 @@ test ("select with all and exclude", () => {
       ...,
       label: concat(id, @sep, currency(price))
     }
-  }`)
+  }`, { variables: { sep: " - " } })
 
   expect(errors).toBeFalsy()
 
@@ -174,10 +174,6 @@ test ("select with all and exclude", () => {
     product: {
       id: 4,
       price: 3.0,
-    }
-  }, {
-    variables: {
-      sep: " - "
     }
   })
 
@@ -462,7 +458,7 @@ test ("function", () => {
     upperCase(concat(id, name)),
     take(ids, @quantity),
     take(currency(add(ids[], @offset)[]), @quantity)
-  }`)
+  }`, { variables: { quantity: 3, offset: 100 } })
 
   expect(errors).toBeFalsy()
 
@@ -470,10 +466,7 @@ test ("function", () => {
     id: 1,
     name: "John",
     ids: [1, 2, 3, 4, 5],
-  }, { variables: {
-    quantity: 3,
-    offset: 100,
-  } })
+  })
 
   expect(result).toEqual({
     name: "JOHN",
@@ -603,7 +596,7 @@ test ("enhancement map function", () => {
 })
 
 test ("spread", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const query = `{
     user {
@@ -672,7 +665,7 @@ test("complex", () => {
       id, desc: description
     },
     take(ids, @n)
-  }`)
+  }`, { variables: { n: 2 } })
 
   expect(errors).toBeFalsy()
 
@@ -687,10 +680,6 @@ test("complex", () => {
       description: "compra"
     },
     ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-  }, {
-    variables: {
-      n: 2
-    }
   })
 
   expect(result).toEqual({
@@ -707,7 +696,7 @@ test("complex", () => {
 })
 
 test("schema can transform data", () => {
-  const qmapFn = qmapCreator({
+  const qmapFn = createQmap({
     extends: qmap,
     schemas: `{
       client {
@@ -745,7 +734,7 @@ test("schema can transform data", () => {
 })
 
 test ("default schema", () => {
-  const qmapWithDefaultSchema = qmapCreator({
+  const qmapWithDefaultSchema = createQmap({
     extends: qmap,
     schemas: `{
       user {

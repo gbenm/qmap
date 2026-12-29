@@ -6,15 +6,32 @@ import (
 )
 
 type execution struct {
-	functions *QMap
+	functions *Engine
 	variables map[string]any
 	// input that "&." reads, it's the current result inside %{}
 	global     any
-	result     map[string]any
+	result     *Object
 	operations int
 	limit      int
 	// the others return nil, all are executed if it's nil
 	usedFunctions map[*node]bool
+	// free space for the next objects, a list needs many
+	objects []Object
+	fields  []objectField
+}
+
+func (e *execution) newObject(size int) *Object {
+	if len(e.objects) == cap(e.objects) {
+		e.objects = make([]Object, 0, min(2*cap(e.objects)+1, 128))
+	}
+	if len(e.fields)+size > cap(e.fields) {
+		e.fields = make([]objectField, 0, max(size, min(2*cap(e.fields), 512)))
+	}
+
+	start := len(e.fields)
+	e.fields = e.fields[:start+size]
+	e.objects = append(e.objects, Object{fields: e.fields[start : start : start+size]})
+	return &e.objects[len(e.objects)-1]
 }
 
 // run applies the definitions to the input, or to each item if it's a list
@@ -28,7 +45,7 @@ func (e *execution) run(definitions []*node, target any) (any, error) {
 			return nil, nil
 		}
 		e.global = item
-		e.result = make(map[string]any, len(definitions))
+		e.result = e.newObject(len(definitions))
 		return e.fill(e.result, definitions, item)
 	}
 
@@ -54,7 +71,7 @@ func (e *execution) object(definitions []*node, target any) (any, error) {
 	if len(definitions) == 0 || target == nil {
 		return target, nil
 	}
-	return e.fill(make(map[string]any, len(definitions)), definitions, target)
+	return e.fill(e.newObject(len(definitions)), definitions, target)
 }
 
 func (e *execution) count(nodes int) error {
@@ -64,7 +81,7 @@ func (e *execution) count(nodes int) error {
 	return nil
 }
 
-func (e *execution) fill(result map[string]any, definitions []*node, target any) (any, error) {
+func (e *execution) fill(result *Object, definitions []*node, target any) (any, error) {
 	if err := e.count(len(definitions)); err != nil {
 		return nil, err
 	}
@@ -74,20 +91,20 @@ func (e *execution) fill(result map[string]any, definitions []*node, target any)
 		case nodeAll:
 			copyFields(result, target)
 		case nodeExclude:
-			delete(result, n.name)
+			result.remove(n.name)
 		default:
 			value, err := e.eval(n, target, result)
 			if err != nil {
 				return nil, err
 			}
-			result[n.alias] = value
+			result.set(n.alias, value)
 		}
 	}
 	return result, nil
 }
 
 // eval returns the value of a node, result is the closest object that is being filled
-func (e *execution) eval(n *node, target any, result map[string]any) (any, error) {
+func (e *execution) eval(n *node, target any, result *Object) (any, error) {
 	switch n.kind {
 	case nodeSelect:
 		return e.selectItems(n.definitions, readField(target, n.name))
@@ -132,7 +149,7 @@ func (e *execution) access(n *node, target any, keys []string) (any, error) {
 	return e.object(n.definitions, target)
 }
 
-func (e *execution) call(n *node, target any, result map[string]any) (any, error) {
+func (e *execution) call(n *node, target any, result *Object) (any, error) {
 	if e.usedFunctions != nil && !e.usedFunctions[n] {
 		return nil, nil
 	}
@@ -161,7 +178,7 @@ func (e *execution) call(n *node, target any, result map[string]any) (any, error
 	return e.selectItems(n.definitions, normalize(value))
 }
 
-func (e *execution) callItems(n *node, fn Func, args []any) (any, error) {
+func (e *execution) callItems(n *node, fn Function, args []any) (any, error) {
 	call := func(args []any) (any, error) {
 		value, err := fn(args...)
 		if err != nil {

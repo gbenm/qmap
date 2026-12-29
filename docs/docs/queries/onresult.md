@@ -5,11 +5,11 @@ sidebar_position: 5
 # On result
 `%{}` reads the current result instead of the input.
 
-```javascript
-const query = `{
+```qmap
+{
     names: products.name,
     first_names: take(%{names}, 3)
-}`
+}
 ```
 
 - The definitions run in order, so the value must be before.

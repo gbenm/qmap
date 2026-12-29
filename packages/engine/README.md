@@ -3,9 +3,9 @@
 Let the clients of your REST API choose the fields they get, without losing control of what they can see.
 
 ```javascript
-import { qmapCreator } from "@qmap/engine"
+import { createQmap } from "@qmap/engine"
 
-const qmap = qmapCreator({
+const qmap = createQmap({
   functions: { currency: (cents) => `$${(cents / 100).toFixed(2)}` },
   schemas: "{ client { name, price_cents, provider { name } } }"
 })

@@ -7,33 +7,112 @@ sidebar_position: 4
 A query compiles in microseconds, so most APIs don't need a cache. It's useful to avoid sending the same query many times
 (see [persisted queries](#persisted-queries)).
 
-The engine doesn't include an implementation, only the classes to create one. In [Go](./go) it's an interface with `Get`
-and `Set`.
+qmap doesn't include an implementation, you decide where to save the compiled queries:
 
-```javascript
-import { qmapCreator, chain } from "@qmap/engine"
-import { InMemoryCache, FifoCache, HashCache } from "./my-cache"
+<Languages>
 
-const qmap = qmapCreator({
-    cache: new InMemoryCache().accept(chain(new HashCache(), new FifoCache(100)))
-})
+```go
+type Cache struct {
+	mutex   sync.Mutex
+	queries map[string]*qmap.CompiledQuery
+}
+
+func (cache *Cache) Get(query string) (*qmap.CompiledQuery, bool) {
+	cache.mutex.Lock()
+	defer cache.mutex.Unlock()
+	compiled, found := cache.queries[query]
+	return compiled, found
+}
+
+func (cache *Cache) Set(query string, compiled *qmap.CompiledQuery) {
+	cache.mutex.Lock()
+	defer cache.mutex.Unlock()
+	if len(cache.queries) >= 1_000 {
+		clear(cache.queries)
+	}
+	cache.queries[query] = compiled
+}
+
+func newEngine() (*qmap.Engine, error) {
+	return qmap.New(qmap.Config{
+		Cache: &Cache{queries: map[string]*qmap.CompiledQuery{}},
+	})
+}
 ```
 
-The query goes to `HashCache`, which gives its hash to `FifoCache`, which keeps only the last 100. `InMemoryCache` saves
-the compiled query.
+```typescript
+import { createQmap, chain } from "@qmap/engine"
+import { InMemoryCache, FifoCache, HashCache } from "./my-cache"
+
+const qmap = createQmap({
+  cache: new InMemoryCache().accept(chain(new HashCache(), new FifoCache(100)))
+})
+
+// The query goes to HashCache, which gives its hash to FifoCache, which keeps
+// only the last 100. InMemoryCache saves the compiled query
+```
+
+</Languages>
 
 :::caution
 The clients write the queries, so always limit the size of the cache.
 :::
 
-## CacheStore
-Saves the values. Extend `CacheStore`, and leave the rest of the behavior to the policies:
+In Go the cache must be safe for concurrent use. The invalid queries aren't saved.
+
+## Persisted queries
+The client sends the query once and then uses its hash:
+
+<Languages>
+
+```go
+var persisted sync.Map // use a database or limit its size
+
+func saveQuery(query string) string {
+	sum := sha256.Sum256([]byte(query))
+	hash := hex.EncodeToString(sum[:])
+	persisted.Store(hash, query)
+	return hash
+}
+
+func compileHash(engine *qmap.Engine, hash string) (*qmap.Query, error) {
+	query, found := persisted.Load(hash)
+	if !found {
+		return nil, errors.New("unknown hash")
+	}
+	return engine.Compile(query.(string))
+}
+```
+
+```typescript
+const hashCache = qmap.cache.getMainPolicy<HashCache>()
+
+app.post("/queries", (req, res) => {
+  const { query } = req.body
+  res.json({ hash: hashCache.computeAndSave(query, { query }) })
+})
+
+app.get("/products", (req, res) => {
+  // throws an error if the hash isn't in the cache
+  const { apply } = qmap(req.query.hash, { mode: "only-cache" })
+
+  res.json(apply(getProducts()))
+})
+```
+
+</Languages>
+
+## Classes of TypeScript
+`CacheStore` saves the values, and `CachePolicy` manages the keys, so they can be combined.
+
+### CacheStore
+Extend `CacheStore`, and leave the rest of the behavior to the policies:
 
 ```typescript
 import { CacheStore } from "@qmap/engine"
 
 export default class InMemoryCache extends CacheStore<string> {
-    //...
+  //...
 }
 ```
 
@@ -41,22 +120,22 @@ export default class InMemoryCache extends CacheStore<string> {
 - `_hasKey` shouldn't throw errors.
 - `accept(policy)` adds the policies.
 
-## CachePolicy
+### CachePolicy
 Manages the keys, or changes them, but doesn't save the values. Extend `CachePolicy<ExternalKey, InternalKey>`:
 
 ```typescript
 import { CachePolicy } from "@qmap/engine"
 
 export default class MyCachePolicy extends CachePolicy<string, number> {
-    private keyMap: { [k: number]: unknown } = {}
+  private keyMap: { [k: number]: unknown } = {}
 
-    save(key: string, data: unknown): number {
-        const innerKey = key.length
-        this.keyMap[innerKey] = this.cache.save(innerKey, data)
-        return innerKey
-    }
+  save(key: string, data: unknown): number {
+    const innerKey = key.length
+    this.keyMap[innerKey] = this.cache.save(innerKey, data)
+    return innerKey
+  }
 
-    //...
+  //...
 }
 ```
 
@@ -65,26 +144,4 @@ export default class MyCachePolicy extends CachePolicy<string, number> {
   internal one.
 - A policy that only manages the space, like FIFO or LRU, uses the same key: `CachePolicy<T, T>`.
 - `hasKey` shouldn't throw errors.
-
-### Join policies
-`chain(a, b, c)` calls them in that order, and then the store. It's the same as `a.pipe(b.pipe(c))`. Calling `pipe` twice
-on the same policy replaces the next one.
-
-## Persisted queries
-The client sends the query once and then uses its hash:
-
-```typescript
-const hashCache = qmap.cache.getMainPolicy<HashCache>()
-
-app.post("/queries", (req, res) => {
-    const { query } = req.body
-    res.json({ hash: hashCache.computeAndSave(query, { query }) })
-})
-
-app.get("/products", (req, res) => {
-    // throws an error if the hash isn't in the cache
-    const { apply } = qmap(req.query.hash, { mode: "only-cache" })
-
-    res.json(apply(getProducts()))
-})
-```
+- `chain(a, b, c)` calls them in that order, and then the store. It's the same as `a.pipe(b.pipe(c))`.

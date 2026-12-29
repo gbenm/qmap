@@ -4,12 +4,12 @@ import HashCache from "../cache/__testing__/HashCache"
 import InMemoryCache from "../cache/__testing__/InMemoryCache"
 import * as compiler from "../compiler"
 import { range } from "../utils"
-import { qmapCreator } from "./creator"
+import { createQmap } from "./creator"
 import { CacheMissError } from "./instance/errors"
 
 describe("with cache", () => {
   test("simple", () => {
-    const qmap = qmapCreator({
+    const qmap = createQmap({
       cache: new InMemoryCache()
     })
 
@@ -24,7 +24,7 @@ describe("with cache", () => {
   })
 
   test("cache miss error", () => {
-    const qmap = qmapCreator({
+    const qmap = createQmap({
       cache: setupCache()
     })
 
@@ -35,7 +35,7 @@ describe("with cache", () => {
   })
 
   test("using cache", () => {
-    const qmap = qmapCreator({
+    const qmap = createQmap({
       cache: setupCache()
     })
 
@@ -51,7 +51,7 @@ describe("with cache", () => {
   })
 
   test("compute and save", () => {
-    const qmap = qmapCreator({
+    const qmap = createQmap({
       cache: setupCache()
     })
 
@@ -75,7 +75,7 @@ describe("with cache", () => {
 })
 
 test("force recompile", () => {
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     cache: setupCache(false)
   })
 
@@ -84,7 +84,7 @@ test("force recompile", () => {
   jest.clearAllMocks()
   jest.spyOn(compiler, "compile")
 
-  range(3).forEach(() => qmap(query, { mode: "compiler" }))
+  range(3).forEach(() => qmap(query, { mode: "always-compile" }))
 
   expect(compiler.compile).toHaveBeenCalledTimes(3)
 })

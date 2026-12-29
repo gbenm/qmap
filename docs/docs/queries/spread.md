@@ -4,8 +4,8 @@ sidebar_position: 12
 # Spread
 `...name` copies the definitions of a previous selection. It copies the query, not the data.
 
-```javascript
-const query = `{
+```qmap
+{
     user {
         id,
         name,
@@ -18,13 +18,13 @@ const query = `{
     account {
         ...user.account
     }
-}`
+}
 ```
 
 It's the same as:
 
-```javascript
-const query = `{
+```qmap
+{
     user {
         id,
         name,
@@ -39,13 +39,13 @@ const query = `{
     account {
         id
     }
-}`
+}
 ```
 
 If there are many with the same name, it copies the closest one. Use `...&` to search from the start of the query:
 
-```javascript
-const query = `{
+```qmap
+{
     target { name },
     pub {
         target { other },
@@ -53,5 +53,7 @@ const query = `{
             ...&target
         }
     }
-}` // person has name
+}
 ```
+
+`person` has `name`.

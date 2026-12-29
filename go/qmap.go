@@ -1,10 +1,10 @@
 // Package qmap lets the clients of an API choose the fields of the response,
 // while the server limits what they can see.
 //
-//	q, err := qmap.New(qmap.Config{
+//	engine, err := qmap.New(qmap.Config{
 //		Schemas: `{ admin { ... }, client { id, name, provider { name } } }`,
 //	})
-//	query, err := q.Compile(`{ name, provider { name } }`, qmap.WithSchema("client"))
+//	query, err := engine.Compile(`{ name, provider { name } }`, qmap.WithSchema("client"))
 //	if query.Includes("provider") {
 //		// the join is needed
 //	}
@@ -24,23 +24,23 @@ import (
 
 var (
 	// ErrSchemaNotFound is a mistake of the server, the data isn't returned without a filter
-	ErrSchemaNotFound = errors.New("not found")
+	ErrSchemaNotFound = errors.New("schema not found")
 	ErrCacheMiss      = errors.New("the query is not in the cache")
 )
 
-// QueryError is a mistake in the query of the client, e.g. for a 400 response
-type QueryError struct{ Message string }
+// QueryError has the mistakes in the query of the client, e.g. for a 400 response
+type QueryError struct{ Errors []string }
 
-func (e *QueryError) Error() string { return e.Message }
+func (e *QueryError) Error() string { return strings.Join(e.Errors, "; ") }
 
 type schemaError struct{ name string }
 
 func (e *schemaError) Error() string        { return fmt.Sprintf(`Schema "%s" not found`, e.name) }
 func (e *schemaError) Is(target error) bool { return target == ErrSchemaNotFound }
 
-// Func is a function that the queries can call. The missing values are nil and the numbers of the
+// Function is a function that the queries can call. The missing values are nil and the numbers of the
 // query are float64, the other arguments have the type of the input
-type Func func(args ...any) (any, error)
+type Function func(args ...any) (any, error)
 
 // Limits of the queries of the clients. Zero uses the value of Extends or the default, and a
 // negative number removes the limit
@@ -78,25 +78,27 @@ func exceeds(value, limit int) bool { return limit >= 0 && value > limit }
 // Cache of compiled queries. It must be safe for concurrent use and should have a maximum size,
 // because the clients write the queries
 type Cache interface {
-	Get(query string) (*Compiled, bool)
-	Set(query string, compiled *Compiled)
+	Get(query string) (*CompiledQuery, bool)
+	Set(query string, compiled *CompiledQuery)
 }
 
+// Mode is how to use the cache
 type Mode int
 
 const (
-	// Normal reads the cache, and saves the queries that aren't there
-	Normal Mode = iota
-	// OnlyCache returns ErrCacheMiss if the query isn't in the cache
-	OnlyCache
-	// OnlyCompile doesn't read the cache
-	OnlyCompile
+	// ModeNormal reads the cache, and saves the queries that aren't there
+	ModeNormal Mode = iota
+	// ModeOnlyCache returns ErrCacheMiss if the query isn't in the cache
+	ModeOnlyCache
+	// ModeAlwaysCompile doesn't read the cache
+	ModeAlwaysCompile
 )
 
+// Config is what the queries can use
 type Config struct {
 	// Extends has the functions, schemas, queries, limits, cache and mode to reuse
-	Extends   *QMap
-	Functions map[string]Func
+	Extends   *Engine
+	Functions map[string]Function
 	Schemas   string
 	Queries   string
 	// DefaultSchema is used when a query doesn't have WithSchema
@@ -106,10 +108,10 @@ type Config struct {
 	Mode          Mode
 }
 
-// QMap is safe for concurrent use
-type QMap struct {
-	extends       *QMap
-	functions     map[string]Func
+// Engine compiles the queries. Create it once, it is safe for concurrent use
+type Engine struct {
+	extends       *Engine
+	functions     map[string]Function
 	schemas       map[string]*named
 	queries       map[string]*named
 	defaultSchema string
@@ -124,8 +126,9 @@ type named struct {
 	hasFunctions bool
 }
 
-func New(config Config) (*QMap, error) {
-	q := &QMap{
+// New compiles the schemas and the predefined queries, and returns an error if they are invalid
+func New(config Config) (*Engine, error) {
+	engine := &Engine{
 		extends:       config.Extends,
 		functions:     config.Functions,
 		defaultSchema: config.DefaultSchema,
@@ -134,29 +137,29 @@ func New(config Config) (*QMap, error) {
 		mode:          config.Mode,
 	}
 	if parent := config.Extends; parent != nil {
-		q.limits = config.Limits.or(parent.limits)
-		if q.cache == nil {
-			q.cache = parent.cache
+		engine.limits = config.Limits.or(parent.limits)
+		if engine.cache == nil {
+			engine.cache = parent.cache
 		}
-		if q.mode == Normal {
-			q.mode = parent.mode
+		if engine.mode == ModeNormal {
+			engine.mode = parent.mode
 		}
 	}
 
 	var err error
-	if q.schemas, err = q.load("schemas", config.Schemas); err != nil {
+	if engine.schemas, err = engine.load("schemas", config.Schemas); err != nil {
 		return nil, err
 	}
-	if q.queries, err = q.load("queries", config.Queries); err != nil {
+	if engine.queries, err = engine.load("queries", config.Queries); err != nil {
 		return nil, err
 	}
-	return q, nil
+	return engine, nil
 }
 
-func (q *QMap) load(name, source string) (map[string]*named, error) {
+func (engine *Engine) load(name, source string) (map[string]*named, error) {
 	r, err := parse(source, noLimits)
 	if err == nil {
-		err = q.checkFunctions(r)
+		err = engine.checkFunctions(r)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("Invalid %s: %w", name, err)
@@ -178,40 +181,40 @@ func (q *QMap) load(name, source string) (map[string]*named, error) {
 	return result, nil
 }
 
-func (q *QMap) findFunction(name string) Func {
-	for ; q != nil; q = q.extends {
-		if fn := q.functions[name]; fn != nil {
+func (engine *Engine) findFunction(name string) Function {
+	for ; engine != nil; engine = engine.extends {
+		if fn := engine.functions[name]; fn != nil {
 			return fn
 		}
 	}
 	return nil
 }
 
-func (q *QMap) findSchema(name string) *named {
-	for ; q != nil; q = q.extends {
-		if schema := q.schemas[name]; schema != nil {
+func (engine *Engine) findSchema(name string) *named {
+	for ; engine != nil; engine = engine.extends {
+		if schema := engine.schemas[name]; schema != nil {
 			return schema
 		}
 	}
 	return nil
 }
 
-func (q *QMap) findQuery(name string) *named {
-	for ; q != nil; q = q.extends {
-		if query := q.queries[name]; query != nil {
+func (engine *Engine) findQuery(name string) *named {
+	for ; engine != nil; engine = engine.extends {
+		if query := engine.queries[name]; query != nil {
 			return query
 		}
 	}
 	return nil
 }
 
-func (q *QMap) checkFunctions(r root) error {
+func (engine *Engine) checkFunctions(r root) error {
 	var unknown []string
 
 	var visit func(nodes []*node)
 	visit = func(nodes []*node) {
 		for _, n := range nodes {
-			if n.kind == nodeFunction && q.findFunction(n.name) == nil && !slices.Contains(unknown, n.name) {
+			if n.kind == nodeFunction && engine.findFunction(n.name) == nil && !slices.Contains(unknown, n.name) {
 				unknown = append(unknown, n.name)
 			}
 			if n.child != nil {
@@ -228,7 +231,7 @@ func (q *QMap) checkFunctions(r root) error {
 	}
 
 	var names []string
-	for parent := q; parent != nil; parent = parent.extends {
+	for parent := engine; parent != nil; parent = parent.extends {
 		for name := range parent.functions {
 			names = append(names, name)
 		}
@@ -242,11 +245,11 @@ func (q *QMap) checkFunctions(r root) error {
 	for i, name := range unknown {
 		unknown[i] = fmt.Sprintf("Function %s not found, use one of: %s", name, available)
 	}
-	return &QueryError{strings.Join(unknown, "; ")}
+	return &QueryError{unknown}
 }
 
-// Compiled is a query without the options of the call, it's what the cache saves
-type Compiled struct {
+// CompiledQuery is a query without the options of the call, it's what the cache saves
+type CompiledQuery struct {
 	root  root
 	index func() *index
 }
@@ -270,65 +273,65 @@ func WithVariables(variables map[string]any) Option {
 func WithMode(mode Mode) Option { return func(o *options) { o.mode = mode } }
 
 // Compile prepares a query. An empty query returns everything that the schema allows
-func (q *QMap) Compile(query string, opts ...Option) (*Query, error) {
-	o := options{mode: q.mode}
-	if q.defaultSchema != "" {
-		o.schema = &q.defaultSchema
+func (engine *Engine) Compile(query string, opts ...Option) (*Query, error) {
+	o := options{mode: engine.mode}
+	if engine.defaultSchema != "" {
+		o.schema = &engine.defaultSchema
 	}
 	for _, option := range opts {
 		option(&o)
 	}
 
-	result := &Query{qmap: q, variables: o.variables}
+	result := &Query{engine: engine, variables: o.variables}
 	if o.schema != nil {
-		if result.schema = q.findSchema(*o.schema); result.schema == nil {
+		if result.schema = engine.findSchema(*o.schema); result.schema == nil {
 			return nil, &schemaError{*o.schema}
 		}
 	}
 
 	var err error
-	if result.compiled, err = q.compile(query, o.mode); err != nil {
+	if result.compiled, err = engine.compile(query, o.mode); err != nil {
 		return nil, err
 	}
 	if name := result.compiled.root.query; name != "" {
-		if result.query = q.findQuery(name); result.query == nil {
-			return nil, &QueryError{fmt.Sprintf("Query %s not found", name)}
+		if result.query = engine.findQuery(name); result.query == nil {
+			return nil, &QueryError{[]string{fmt.Sprintf("Query %s not found", name)}}
 		}
 	}
-	if err := q.checkFunctions(result.compiled.root); err != nil {
+	if err := engine.checkFunctions(result.compiled.root); err != nil {
 		return nil, err
 	}
 	result.usage = sync.OnceValue(result.readUsage)
 	return result, nil
 }
 
-func (q *QMap) compile(query string, mode Mode) (*Compiled, error) {
-	useCache := q.cache != nil && query != ""
-	if useCache && mode != OnlyCompile {
-		if compiled, found := q.cache.Get(query); found {
+func (engine *Engine) compile(query string, mode Mode) (*CompiledQuery, error) {
+	useCache := engine.cache != nil && query != ""
+	if useCache && mode != ModeAlwaysCompile {
+		if compiled, found := engine.cache.Get(query); found {
 			return compiled, nil
 		}
-		if mode == OnlyCache {
+		if mode == ModeOnlyCache {
 			return nil, ErrCacheMiss
 		}
 	}
 
-	r, err := parse(query, q.limits)
+	r, err := parse(query, engine.limits)
 	if err != nil {
 		return nil, err
 	}
 
-	compiled := &Compiled{r, sync.OnceValue(func() *index { return newUsage(r.definitions, everything, true).index })}
+	compiled := &CompiledQuery{r, sync.OnceValue(func() *index { return newUsage(r.definitions, everything, true).index })}
 	if useCache {
-		q.cache.Set(query, compiled)
+		engine.cache.Set(query, compiled)
 	}
 	return compiled, nil
 }
 
 // Query is a compiled query with its schema and variables. It's safe for concurrent use
 type Query struct {
-	qmap      *QMap
-	compiled  *Compiled
+	engine    *Engine
+	compiled  *CompiledQuery
 	schema    *named
 	query     *named
 	variables map[string]any
@@ -355,10 +358,11 @@ func (q *Query) Includes(path ...string) bool {
 	return q.usage().index.includes(path)
 }
 
-// Apply returns the selected fields of a map, a struct or a list of them. The input isn't modified,
+// Apply returns the selected fields of a map or a struct in an *Object, or a []any with them if it's a
+// list. Without a query or a schema it returns the same input. The input isn't modified,
 // but the values without a selection are shared with the result
 func (q *Query) Apply(target any) (any, error) {
-	e := &execution{functions: q.qmap, variables: q.variables, limit: q.qmap.limits.MaxOperations}
+	e := &execution{functions: q.engine, variables: q.variables, limit: q.engine.limits.MaxOperations}
 
 	if q.schema != nil && q.schema.hasFunctions || q.query != nil && q.query.hasFunctions {
 		// Includes said that their fields aren't needed, so they could be missing

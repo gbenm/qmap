@@ -1,16 +1,16 @@
-import { qmapCreator } from "@qmap/engine/creator"
+import { createQmap } from "@qmap/engine/creator"
 
 const functions = { foo: (value: unknown) => value, loadProduct: (value: unknown) => value, upperCase: (value: unknown) => value }
 
 test("empty", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap("")
   expect(includes(["any"])).toBe(true)
 })
 
 test("simple", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap("{id, name, age}")
 
@@ -21,7 +21,7 @@ test("simple", () => {
 })
 
 test("select", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap(`{
     product {
@@ -38,7 +38,7 @@ test("select", () => {
 })
 
 test("rename", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap("{ name: Name }")
 
@@ -47,7 +47,7 @@ test("rename", () => {
 })
 
 test("new object", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap(`{
     transaction {
@@ -68,7 +68,7 @@ test("new object", () => {
 })
 
 test("access", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap("{ product.id }")
 
@@ -78,7 +78,7 @@ test("access", () => {
 })
 
 test("global access", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap(`{
     product {
@@ -100,7 +100,7 @@ test("global access", () => {
 })
 
 test("function", () => {
-  const qmap = qmapCreator({ functions })
+  const qmap = createQmap({ functions })
 
   const { includes } = qmap("{ foo(name, id) }")
   expect(includes(["name"])).toBe(true)
@@ -108,7 +108,7 @@ test("function", () => {
 })
 
 test("function with select", () => {
-  const qmap = qmapCreator({ functions })
+  const qmap = createQmap({ functions })
 
   const { includes } = qmap("{ foo(product {id, name}) }")
   expect(includes(["product"])).toBe(true)
@@ -118,7 +118,7 @@ test("function with select", () => {
 })
 
 test("function with access", () => {
-  const qmap = qmapCreator({ functions })
+  const qmap = createQmap({ functions })
 
   const { includes } = qmap("{ foo(product.id) }")
   expect(includes(["product"])).toBe(true)
@@ -128,7 +128,7 @@ test("function with access", () => {
 })
 
 test ("function's return doesn't affect index", () => {
-  const qmap = qmapCreator({ functions })
+  const qmap = createQmap({ functions })
 
   const { includes, errors } = qmap(`{
     loadProduct(products.id, @{3}) {
@@ -152,7 +152,7 @@ test ("function's return doesn't affect index", () => {
 })
 
 test("exclude", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes } = qmap("{ ..., !name }")
 
@@ -161,7 +161,7 @@ test("exclude", () => {
 })
 
 test("exclude before all", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes, errors } = qmap("{ !name, ... }")
 
@@ -172,7 +172,7 @@ test("exclude before all", () => {
 })
 
 test("spread", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const query = `{
     user {
@@ -197,7 +197,7 @@ test("spread", () => {
 })
 
 describe("schemas", () => {
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     schemas: `{
       admin {
         product {
@@ -227,7 +227,7 @@ describe("schemas", () => {
   })
 
   test("Can transform data schemas", () => {
-    const qmap = qmapCreator({
+    const qmap = createQmap({
       schemas: `{
         client {
           product.name,
@@ -249,7 +249,7 @@ describe("schemas", () => {
 })
 
 describe("context query", () => {
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     queries: `{
       product_compact {
         id, name
@@ -276,7 +276,7 @@ describe("context query", () => {
 })
 
 describe("context query with schema", () => {
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     schemas: `{
       admin {
         product {
@@ -360,7 +360,7 @@ describe("context query with schema", () => {
 })
 
 describe ("with extends", () => {
-  const qmapParent = qmapCreator({
+  const qmapParent = createQmap({
     schemas: `{
       admin {
         product {
@@ -378,7 +378,7 @@ describe ("with extends", () => {
     }`
   })
 
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     extends: qmapParent,
     schemas: `{
       client {
@@ -432,7 +432,7 @@ describe ("with extends", () => {
 
 describe ("multi includes and excludes", () => {
   test ("select", () => {
-    const qmap = qmapCreator()
+    const qmap = createQmap()
 
     const { includes, errors } = qmap(`{
       products_header: products {
@@ -454,7 +454,7 @@ describe ("multi includes and excludes", () => {
   })
 
   test ("simple all", () => {
-    const qmap = qmapCreator()
+    const qmap = createQmap()
 
     const { includes, errors } = qmap(`{
       lawyer: person {
@@ -483,7 +483,7 @@ describe ("multi includes and excludes", () => {
   })
 
   test ("complex", () => {
-    const qmap = qmapCreator()
+    const qmap = createQmap()
 
     const { includes, errors } = qmap(`{
       lawyer: person {
@@ -544,7 +544,7 @@ describe ("multi includes and excludes", () => {
 })
 
 test("hide node", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   const { includes, errors } = qmap(`{
     ~common {
@@ -562,12 +562,4 @@ test("hide node", () => {
   expect(includes(["user", "id"])).toBe(true)
   expect(includes(["user", "name"])).toBe(true)
   expect(includes(["user", "any"])).toBe(false)
-})
-
-test("ignore index", () => {
-  const qmap = qmapCreator()
-  const { includes, errors } = qmap("{ id, name }", { ignoreIndex: true })
-  expect(errors).toBeFalsy()
-  expect(includes(["id"])).toBe(false)
-  expect(includes(["name"])).toBe(false)
 })

@@ -1,9 +1,9 @@
-import { qmapCreator } from "."
+import { createQmap, qmapCreator } from "."
 import HashCache from "../cache/__testing__/HashCache"
 import InMemoryCache from "../cache/__testing__/InMemoryCache"
 
 test("primitive literals", () => {
-  const qmap = qmapCreator({ functions: { list: (...args: unknown[]) => args } })
+  const qmap = createQmap({ functions: { list: (...args: unknown[]) => args } })
   const { errors, apply } = qmap(String.raw`{ r: list(@{"a\n\"\u0041\x42\\"}, @{'it\'s'}, @{-1.5}, @{+010}, @{true}, @{false}) }`)
 
   expect(errors).toBeUndefined()
@@ -11,60 +11,67 @@ test("primitive literals", () => {
 })
 
 test("exclude a quoted id", () => {
-  const qmap = qmapCreator({ schemas: "{ user { ..., !\"pass word\" } }" })
+  const qmap = createQmap({ schemas: "{ user { ..., !\"pass word\" } }" })
   expect(qmap(null, { schema: "user" }).apply({ id: 1, "pass word": "x" })).toEqual({ id: 1 })
 })
 
 test("inherited properties are not functions, queries or schemas", () => {
-  const qmap = qmapCreator({})
+  const qmap = createQmap({})
   expect(qmap("{ constructor(id) }").errors).toEqual(["Function constructor not found, use one of: (none)"])
   expect(qmap("constructor { id }").errors).toEqual(["Query constructor not found"])
 })
 
 test("options of one call don't leak into the next ones", () => {
   const cache = new InMemoryCache().accept(new HashCache())
-  const qmap = qmapCreator({ cache: cache as any, schemas: "{ user { id }, admin { ... } }" })
+  const qmap = createQmap({ cache: cache as any, schemas: "{ user { id }, admin { ... } }" })
 
   expect(() => qmap("{ id }", { mode: "only-cache" })).toThrow()
   expect(() => qmap("{ id }")).not.toThrow()
 
   const executors = qmap(null, { schema: "user" })
   const target = { id: 1, secret: 2 }
-  expect(executors.apply(target, { schema: "admin" })).toEqual(target)
+  expect(qmap(null, { schema: "admin" }).apply(target)).toEqual(target)
   expect(executors.apply(target)).toEqual({ id: 1 })
-  expect(executors.includes(["secret"], { schema: "admin" })).toBe(true)
   expect(executors.includes(["secret"])).toBe(false)
 })
 
+test.each(["schema", "variables"])("apply doesn't ignore the option %s of version 1", (name) => {
+  const { apply } = createQmap({ schemas: "{ user { id } }" })("{ id, secret }")
+
+  expect(() => apply({ id: 1, secret: 2 }, { [name]: "user" } as any)).toThrow(`Use "${name}" in qmap(query, { ${name} }), not in apply`)
+})
+
+test("qmapCreator is another name of createQmap", () => {
+  expect(qmapCreator).toBe(createQmap)
+})
+
 describe("unknown schema", () => {
-  const qmap = qmapCreator({ schemas: "{ user { id } }" })
+  const qmap = createQmap({ schemas: "{ user { id } }" })
   const target = { id: 1, secret: 2 }
   const error = "Schema \"usr\" not found"
 
   test("throws instead of returning unfiltered data", () => {
     expect(() => qmap(null, { schema: "usr" })).toThrow(error)
     expect(() => qmap(null, { schema: "" })).toThrow("Schema \"\" not found")
-    expect(() => qmap(null).apply(target, { schema: "usr" })).toThrow(error)
-    expect(() => qmap(null).includes(["id"], { schema: "usr" })).toThrow(error)
-    expect(() => qmapCreator({ defaultSchema: "usr" })(null)).toThrow(error)
+    expect(() => createQmap({ defaultSchema: "usr" })(null)).toThrow(error)
   })
 
   test("no schema and inherited schemas keep working", () => {
     expect(qmap(null).apply(target)).toEqual(target)
     expect(qmap(null, { schema: null }).apply(target)).toEqual(target)
-    expect(qmapCreator({ extends: qmap })(null, { schema: "user" }).apply(target)).toEqual({ id: 1 })
+    expect(createQmap({ extends: qmap })(null, { schema: "user" }).apply(target)).toEqual({ id: 1 })
   })
 })
 
-test("qmapCreator rejects invalid schemas and queries", () => {
-  expect(() => qmapCreator({ schemas: "{ user { id, } , , }" })).toThrow("Invalid schemas: ")
-  expect(() => qmapCreator({ schemas: "{ user { ...missing } }" })).toThrow("Cannot find missing in scope")
-  expect(() => qmapCreator({ queries: "{ user { id }" })).toThrow("Invalid queries: ")
-  expect(() => qmapCreator({ schemas: "", queries: "{}" })).not.toThrow()
+test("createQmap rejects invalid schemas and queries", () => {
+  expect(() => createQmap({ schemas: "{ user { id, } , , }" })).toThrow("Invalid schemas: ")
+  expect(() => createQmap({ schemas: "{ user { ...missing } }" })).toThrow("Cannot find missing in scope")
+  expect(() => createQmap({ queries: "{ user { id }" })).toThrow("Invalid queries: ")
+  expect(() => createQmap({ schemas: "", queries: "{}" })).not.toThrow()
 })
 
 describe("invalid client queries", () => {
-  const qmap = qmapCreator()
+  const qmap = createQmap()
 
   test.each([
     ["{ id", "line 1, col 4: unexpected end of query, expected \",\" or \"}\""],
@@ -87,7 +94,7 @@ describe("invalid client queries", () => {
 
   test("are not cached", () => {
     const cache = new InMemoryCache()
-    qmapCreator({ cache })("{ id")
+    createQmap({ cache })("{ id")
     expect(cache.hasKey("{ id")).toBe(false)
   })
 })
@@ -103,26 +110,26 @@ describe("limits", () => {
     ["number of nodes", `{ ${"a, ".repeat(1001)} }`],
     ["number of nodes", spreadBomb]
   ])("maximum %s", (limit, query) => {
-    expect(qmapCreator()(query).errors?.[0]).toContain(`exceeds the maximum ${limit}`)
-    expect(qmapCreator({ limits: { maxLength: Infinity, maxDepth: 40, maxNodes: Infinity } })("{ a { b } }").errors).toBeUndefined()
+    expect(createQmap()(query).errors?.[0]).toContain(`exceeds the maximum ${limit}`)
+    expect(createQmap({ limits: { maxLength: Infinity, maxDepth: 40, maxNodes: Infinity } })("{ a { b } }").errors).toBeUndefined()
   })
 
   test("the depth counts the expanded spreads", () => {
     const query = "{ ~a { x { y } }, b { ...a } }"
-    expect(qmapCreator({ limits: { maxDepth: 3 } })(query).errors).toBeUndefined()
-    expect(qmapCreator({ limits: { maxDepth: 2 } })(query).errors).toHaveLength(1)
+    expect(createQmap({ limits: { maxDepth: 3 } })(query).errors).toBeUndefined()
+    expect(createQmap({ limits: { maxDepth: 2 } })(query).errors).toHaveLength(1)
   })
 
   test("maximum number of operations", () => {
     const items = Array.from({ length: 50 }, (_, id) => ({ id }))
     const query = "{ items { &.items { &.items { id } } } }"
-    expect(() => qmapCreator({ limits: { maxOperations: 10_000 } })(query).apply({ items })).toThrow("maximum number of operations")
-    expect(() => qmapCreator()(query).apply({ items })).not.toThrow()
+    expect(() => createQmap({ limits: { maxOperations: 10_000 } })(query).apply({ items })).toThrow("maximum number of operations")
+    expect(() => createQmap()(query).apply({ items })).not.toThrow()
   })
 
   test("are inherited and don't apply to the schemas of the server", () => {
-    const parent = qmapCreator({ limits: { maxNodes: 1 } })
-    const qmap = qmapCreator({ extends: parent, schemas: "{ user { id, name } }" })
+    const parent = createQmap({ limits: { maxNodes: 1 } })
+    const qmap = createQmap({ extends: parent, schemas: "{ user { id, name } }" })
     expect(qmap("{ id, name }").errors).toHaveLength(1)
     expect(qmap("{ id }", { schema: "user" }).errors).toBeUndefined()
   })
@@ -130,7 +137,7 @@ describe("limits", () => {
 
 describe("names of Object.prototype", () => {
   test("a query can't write in Object.prototype", () => {
-    const qmap = qmapCreator({ schemas: "{ user { id } }" })
+    const qmap = createQmap({ schemas: "{ user { id } }" })
     const queries = ["{ __proto__ }", "{ __proto__ { ..., !a } }", "{ a.__proto__ }", "{ constructor.prototype }", "{ ..., !__proto__ }"]
     queries.forEach(query => qmap(query))
 
@@ -146,25 +153,25 @@ describe("names of Object.prototype", () => {
       id = 1
     }
 
-    const { apply } = qmapCreator()("{ a: constructor, b: constructor.password, id }")
+    const { apply } = createQmap()("{ a: constructor, b: constructor.password, id }")
     expect(apply(new Model())).toEqual({ a: null, b: null, id: 1 })
-    expect(qmapCreator()("{ constructor }").apply({ constructor: "ACME" })).toEqual({ constructor: "ACME" })
+    expect(createQmap()("{ constructor }").apply({ constructor: "ACME" })).toEqual({ constructor: "ACME" })
   })
 
   test("they are not names of spreads", () => {
-    expect(qmapCreator()("{ ...constructor }").errors).toEqual(["Cannot find constructor in scope"])
+    expect(createQmap()("{ ...constructor }").errors).toEqual(["Cannot find constructor in scope"])
   })
 })
 
 test("spread in the return of a function", () => {
-  const qmap = qmapCreator({ functions: { first: (items) => items[0] } })
+  const qmap = createQmap({ functions: { first: (items) => items[0] } })
   const { apply } = qmap("{ ~common { id }, item: first(items) { ...common } }")
   expect(apply({ items: [{ id: 1, secret: 2 }] })).toEqual({ item: { id: 1 } })
 })
 
 describe("functions", () => {
-  const qmap = qmapCreator({
-    extends: qmapCreator({ functions: { upperCase: (text: string) => text.toUpperCase() } }),
+  const qmap = createQmap({
+    extends: createQmap({ functions: { upperCase: (text: string) => text.toUpperCase() } }),
     functions: { list: (...args: unknown[]) => args }
   })
 
@@ -189,6 +196,6 @@ describe("functions", () => {
 })
 
 test("only the objects have fields", () => {
-  const { apply } = qmapCreator()("{ name { length }, tags { ... }, toString }")
+  const { apply } = createQmap()("{ name { length }, tags { ... }, toString }")
   expect(apply({ name: "abc", tags: ["ab"] })).toEqual({ name: { length: null }, tags: [{}], toString: null })
 })

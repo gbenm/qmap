@@ -14,24 +14,22 @@ export interface ChainUsage {
  * The data goes through the schema, the predefined query and the query of the client, so their needs
  * are calculated in the opposite order: each one only needs what the next one reads.
  */
-export function createUsageReader({ def }: RootDefinition, query: Nullable<QMapQuery>) {
-  let lastSchema: Nullable<QMapQuery>
-  let last: ChainUsage | undefined
+export function createUsageReader({ def }: RootDefinition, query: Nullable<QMapQuery>, schema: Nullable<QMapQuery>) {
+  let usage: ChainUsage | undefined
 
-  return (schema: Nullable<QMapQuery>): ChainUsage => {
-    if (!last || schema !== lastSchema) {
-      last = { index: def.descriptor ?? getUsage(def.definitions, undefined, true).index, functions: new Set() }
-      lastSchema = schema
+  return (): ChainUsage => {
+    if (!usage) {
+      usage = { index: def.descriptor ?? getUsage(def.definitions, undefined, true).index, functions: new Set() }
 
       for (const step of [query, schema]) {
         if (step) {
-          const { index, functions } = getUsage(step.nodes, last.index)
-          functions.forEach(node => last?.functions.add(node))
-          last.index = index
+          const { index, functions } = getUsage(step.nodes, usage.index)
+          functions.forEach(node => usage?.functions.add(node))
+          usage.index = index
         }
       }
     }
 
-    return last
+    return usage
   }
 }

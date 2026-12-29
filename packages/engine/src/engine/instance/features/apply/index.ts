@@ -1,6 +1,6 @@
-import { getValue, mergeObjects, readField } from "@qmap/utils"
+import { getValue, readField } from "@qmap/utils"
 import { Nullable } from "@qmap/utils/types"
-import { findFunction, findSchema } from "@qmap/engine/instance/utils"
+import { findFunction } from "@qmap/engine/instance/utils"
 import { ApplyContext, ApplyOptions, ExecutionContext } from "../types"
 import { apply as _apply } from "./common"
 import { DefinitionNode, DefinitionNodeWithChildren } from "@qmap/engine/definition"
@@ -12,17 +12,17 @@ export function apply<R = any>(this: ApplyContext, initialTarget: any, options?:
     throw new Error(`Invalid query: ${errors.join("; ")}`)
   }
 
-  const applyContext = overrideOptions(this, options)
+  rejectOldOptions(options)
 
   const { target, hasParent, parentWithResult } = getTargetContext(initialTarget, options)
 
-  const executionContext = createExecutionContext(applyContext, target)
+  const executionContext = createExecutionContext(this, target)
 
-  const { schema, query } = applyContext
+  const { schema, query } = this
 
   if (schema?.hasFunctions || query?.hasFunctions) {
     // includes said that their fields aren't needed, so they could be missing
-    executionContext.usedFunctions = this.getUsage(schema).functions
+    executionContext.usedFunctions = this.getUsage().functions
   }
 
   const buildApplyFn = (step: Nullable<Pick<DefinitionNodeWithChildren, "definitions">>) => step
@@ -32,7 +32,7 @@ export function apply<R = any>(this: ApplyContext, initialTarget: any, options?:
   const overSchema = executeApply(target, buildApplyFn(schema))
   const overQuery = executeApply(overSchema, buildApplyFn(query))
   executionContext.usedFunctions = undefined
-  const result = executeApply(overQuery, buildApplyFn(applyContext.root))
+  const result = executeApply(overQuery, buildApplyFn(this.root))
 
   if (hasParent)
     return parentWithResult(result)
@@ -40,11 +40,12 @@ export function apply<R = any>(this: ApplyContext, initialTarget: any, options?:
   return result
 }
 
-function overrideOptions(applyContext: ApplyContext, options: Nullable<ApplyOptions>): ApplyContext {
-  return {
-    ...applyContext,
-    schema: options?.schema ? findSchema(applyContext.context, options.schema) : applyContext.schema,
-    variables: options?.variables ? mergeObjects(options.variables, applyContext.variables) : applyContext.variables
+/** version 1 accepted them, and ignoring a schema would return more data than expected */
+function rejectOldOptions(options: Nullable<ApplyOptions>) {
+  for (const name of ["schema", "variables"]) {
+    if (options && name in options) {
+      throw new Error(`Use "${name}" in qmap(query, { ${name} }), not in apply`)
+    }
   }
 }
 

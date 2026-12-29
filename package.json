@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "yarn workspace @qmap/engine test && yarn workspace @qmap/client test",
     "build": "yarn workspace @qmap/engine build && yarn workspace @qmap/client build",
-    "fuzz": "node spec/fuzz.cjs"
+    "fuzz": "node spec/fuzz.cjs",
+    "bench": "node spec/bench.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

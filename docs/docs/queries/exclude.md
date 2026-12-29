@@ -4,25 +4,29 @@ sidebar_position: 10
 # Exclude
 `!` removes a field of the result.
 
-```javascript
-const query = `{
+```qmap
+{
     ...,
     !serial,
     id: serial
-}`
+}
 ```
 
 It uses the name in the **result**, and only removes what is before:
 
-```javascript
-const query1 = `{
+```qmap
+{
     !serial,
     ...
-}` // the result has serial
+}
+```
 
-const query2 = `{
+The result has `serial`, because `...` is after. But here it doesn't have `code`:
+
+```qmap
+{
     ...,
     code: product.id,
     !code
-}` // the result doesn't have code
+}
 ```

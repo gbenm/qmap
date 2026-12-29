@@ -4,99 +4,172 @@ sidebar_position: 3
 
 # Use an instance
 
-```javascript
-const { errors, includes, apply } = qmap(query, { schema, variables })
+<Languages>
+
+```go
+query, err := engine.Compile(body, qmap.WithSchema(user.Role), qmap.WithVariables(variables))
 ```
 
-`qmap` compiles the query of the client. `null`, `undefined`, `""` and `"{}"` mean everything that the schema allows.
+```typescript
+const { errors, includes, apply } = qmap(body, { schema: user.role, variables })
+```
+
+</Languages>
+
+It compiles the query of the client. An empty query, or `{}`, means everything that the schema allows.
 
 | Option | |
 |---|---|
-| `schema` | which [schema](./create-instance#schemas) limits the query |
-| `variables` | values for the [variables](./queries/functions#arguments) of the query |
-| `mode` | the [mode](./create-instance#mode) for this query |
+| schema | which [schema](./create-instance#schemas) limits the query |
+| variables | values for the [variables](./queries/functions#arguments) of the query |
+| mode | the [mode](./create-instance#mode) for this query |
 
-## `errors`
-The mistakes of the query, or `undefined`. Return them to the client, they say what to change:
+## Errors
+The mistakes of the query. Return them to the client, they say what to change:
 
-```javascript
-const { errors } = qmap("{ id, name")
-// ['line 1, col 10: unexpected end of query, expected "," or "}"']
+<Languages>
+
+```go
+_, err := engine.Compile("{ id, name")
+
+var queryError *qmap.QueryError
+if errors.As(err, &queryError) {
+	// a response 400 with queryError.Errors
+	// [line 1, col 10: unexpected end of query, expected "," or "}"]
+}
 ```
 
-If there are errors, `apply` throws an error and `includes` returns `false`.
+```typescript
+const { errors } = qmap("{ id, name")
 
-## `includes`
+if (errors) {
+  // a response 400 with errors
+  // ['line 1, col 10: unexpected end of query, expected "," or "}"']
+}
+```
+
+</Languages>
+
+A wrong option is a mistake of the server, so it isn't there:
+
+| | Go | TypeScript |
+|---|---|---|
+| Unknown schema | `qmap.ErrSchemaNotFound` | throws an `Error` |
+| Missing in the cache, with the mode only cache | `qmap.ErrCacheMiss` | throws an `Error` |
+
+In TypeScript, if you ignore the `errors`, `apply` throws an error and `includes` returns `false`.
+
+## Includes
 Tells you if the result needs a field of your data. Use it before you fetch the data, to avoid joins, requests and
 expensive calculations.
 
 ![There is a join only if the query asks for the provider](/img/demos/includes.svg)
 
-```javascript
-const { includes, apply } = qmap(req.body, { schema: user.role })
+<Languages>
 
-const product = await db.product.find(id, {
-  columns: ["id", "name", "price_cents"].filter(column => includes([column])),
-  join: { provider: includes(["provider"]) }
+```go
+query, err := engine.Compile(body, qmap.WithSchema(user.Role))
+if err != nil {
+	return err
+}
+
+product, err := findProduct(id, query.Includes("provider"))
+if err != nil {
+	return err
+}
+
+result, err := query.Apply(product)
+```
+
+```typescript
+const { includes, apply } = qmap(body, { schema: user.role })
+
+const product = await findProduct(id, {
+  withProvider: includes(["provider"])
 })
 
-res.json(apply(product))
+const result = apply(product)
 ```
 
-The argument is the path in **your data**, not in the response:
+</Languages>
 
-```javascript
-const { includes } = qmap(`{
-    title: name,
-    products {
-        provider { account }
-    }
-}`)
+The argument is the path in **your data**, not in the response. With this query:
 
-includes(["name"]) // true, it's used with another name
-includes(["title"]) // false, your data doesn't have it
-includes(["products", "provider"]) // true, the lists don't count
-includes(["products", "provider", "account"]) // true
-includes(["products", "provider", "id"]) // false
+```qmap
+{
+  title: name,
+  products {
+    provider { account }
+  }
+}
 ```
 
-- If it's `false`, you can omit the field: the result will be the same.
+| Path | | |
+|---|---|---|
+| `name` | yes | it's used with another name |
+| `title` | no | your data doesn't have it |
+| `products`, `provider` | yes | the lists don't count |
+| `products`, `provider`, `account` | yes | |
+| `products`, `provider`, `id` | no | |
+
+- If the answer is no, you can omit the field: the result will be the same.
 - It follows the schema, the [predefined query](./create-instance#queries) and the query of the client, also if they
   rename the fields.
 - The arguments of the functions are needed completely. Use [`#{}`](./queries/index-select) if a function only needs
   some fields.
 - It's cheap: the needs are calculated once per query, and then each call takes nanoseconds.
 
-:::caution
-If you use another `schema` in `apply`, use the same one in `includes`: `includes(["provider"], { schema })`.
-:::
-
-## `apply`
+## Apply
 Returns the result, the input isn't modified. It accepts an object or a list of objects.
 
-```javascript
-const qmap = qmapCreator({
-  functions: {
-    concat: (...texts) => texts.join("")
-  }
-})
+<Languages>
 
+```go
+query, err := engine.Compile("{ id, label: concat(id, @separator, name) }", qmap.WithVariables(map[string]any{
+	"separator": "@",
+}))
+if err != nil {
+	return err
+}
+
+result, err := query.Apply(map[string]any{"id": 1, "name": "test", "other": "other"})
+// in JSON: {"id":1,"label":"1@test"}
+```
+
+```typescript
 const { apply } = qmap("{ id, label: concat(id, @separator, name) }", {
   variables: { separator: "@" }
 })
 
 apply({ id: 1, name: "test", other: "other" })
-// { id: 1, label: '1@test' }
+// { id: 1, label: "1@test" }
 ```
 
-The second argument replaces the `schema` or the `variables` only for this call.
+</Languages>
 
-### `over`
-Path of the value to change, if it's inside of another object. It modifies the object and returns it:
+In Go the result is a `*qmap.Object`, or a `[]any` with them. Convert it to JSON as it is, with the fields in the order of
+the query, or read it with `object.Get("name")` and `object.All()`.
 
-```javascript
+If the data is inside of another object, say where. That object **is modified** and returned:
+
+<Languages>
+
+```go
+query, err := engine.Compile("{ id }")
+if err != nil {
+	return err
+}
+
+response := map[string]any{"status": "success", "data": product}
+result, err := query.ApplyOver(response, "data")
+// in JSON: {"data":{"id":1},"status":"success"}
+```
+
+```typescript
 const { apply } = qmap("{ id }")
 
-apply({ status: "success", data: { id: 1, name: "test" } }, { over: ["data"] })
+apply({ status: "success", data: product }, { over: ["data"] })
 // { status: "success", data: { id: 1 } }
 ```
+
+</Languages>

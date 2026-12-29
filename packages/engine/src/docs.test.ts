@@ -1,5 +1,5 @@
 import { compile } from "@qmap/compiler"
-import { qmapCreator } from "@qmap/engine"
+import { createQmap } from "@qmap/engine"
 import { readdirSync, readFileSync, statSync } from "fs"
 import { join } from "path"
 
@@ -14,9 +14,9 @@ const files = [
   ...listFiles(join(root, "docs/docs")).filter(name => /\.mdx?$/.test(name))
 ]
 
-/** `const query = ...`, `qmap(...)`, `schemas: ...` and `queries: ...`, it doesn't include the inline code */
-const findQueries = (text: string) => [...text.matchAll(/(?:query\d? = |qmap\(|schemas: |queries: )(?:`([^`]*)`|"(.*?)"(?=[,)\n ]))/g)]
-  .map(([, multiline, line]) => multiline ?? line)
+/** The blocks of qmap, and the queries inside of the code of TypeScript and Go. It doesn't include the inline code */
+const findQueries = (text: string) => [...text.matchAll(/(?:```qmap\n([^]*?)\n```|(?:query = |qmap\(|Compile\(|schemas: |queries: |Schemas: +|Queries: +)(?:`([^`]*)`|"(.*?)"(?=[,)\n ])))/g)]
+  .map(([, block, multiline, line]) => block ?? multiline ?? line)
   // the documentation of `errors` shows this mistake
   .filter(query => query !== "{ id, name")
 
@@ -35,7 +35,7 @@ test("the examples of llms.txt have the right result", () => {
   const input = JSON.parse(/^Input: (.*)$/m.exec(text)?.[1] as string)
   const examples = [...text.matchAll(/^\| [^|]+ \| `(.+)` \| (\{.+\}) \|$/gm)]
 
-  const qmap = qmapCreator({
+  const qmap = createQmap({
     functions: {
       currency: (cents: number) => `$${(cents / 100).toFixed(2)}`,
       upperCase: (value: string) => value.toUpperCase(),

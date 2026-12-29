@@ -8,8 +8,8 @@ export interface QMap<Pctx extends QMapContext<any, any> | undefined, Fns extend
 
 export interface QMapExecutors {
   errors: string[] | undefined
-  apply<T>(target: any, overrideOptions?: Nullable<ApplyOptions>): T
-  includes: (path: string[], overrideOptions?: Nullable<QMapIncludesOptions>) => boolean
+  apply<T>(target: any, options?: Nullable<ApplyOptions>): T
+  includes: (path: string[]) => boolean
 }
 
 export interface QMapVars {
@@ -19,10 +19,5 @@ export interface QMapVars {
 export interface QMapOptions {
   schema?: Nullable<string>
   variables?: QMapVars
-  ignoreIndex?: boolean
   mode?: OperateMode
-}
-
-export interface QMapIncludesOptions {
-  schema?: Nullable<string>
 }
