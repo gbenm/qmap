@@ -5963,6 +5963,8 @@ __metadata:
 "qmap@workspace:.":
   version: 0.0.0-use.local
   resolution: "qmap@workspace:."
+  dependencies:
+    eslint: ^8.13.0
   languageName: unknown
   linkType: soft
 

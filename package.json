@@ -10,5 +10,8 @@
     "test": "yarn workspace @qmap/engine test && yarn workspace @qmap/client test",
     "build": "yarn workspace @qmap/engine build && yarn workspace @qmap/client build",
     "fuzz": "node spec/fuzz.cjs"
+  },
+  "devDependencies": {
+    "eslint": "^8.13.0"
   }
 }
