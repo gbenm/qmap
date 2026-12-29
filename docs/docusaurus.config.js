@@ -76,6 +76,11 @@ const config = {
             position: "left",
           },
           {
+            href: "https://gbenm.github.io/qmap/llms.txt",
+            label: "llms.txt",
+            position: "right",
+          },
+          {
             href: githubURL,
             label: "GitHub",
             position: "right",
@@ -91,6 +96,10 @@ const config = {
               {
                 label: "Tutorial",
                 to: "/docs/intro",
+              },
+              {
+                label: "llms.txt, for AI agents",
+                href: "https://gbenm.github.io/qmap/llms.txt",
               },
             ],
           },
