@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkdocs=self.webpackChunkdocs||[]).push([[5097],{4331:e=>{e.exports=JSON.parse('{"title":"Queries","slug":"/category/queries","permalink":"/qmap/docs/1.x/category/queries","navigation":{"previous":{"title":"Compiler Cache","permalink":"/qmap/docs/1.x/cache"},"next":{"title":"Select","permalink":"/qmap/docs/1.x/queries/select"}}}')}}]);
