@@ -4,19 +4,21 @@ sidebar_position: 2
 # Access
 Read an inner field to get a flat result.
 
-```javascript
-const query = `{
+```qmap
+{
     product.name,
     transaction.provider {
         id, name
     }
-}`
+}
+```
 
-const result = {
-    product_name: "...",
-    transaction_provider: {
-        id: 2,
-        name: "test"
+```json title="Result"
+{
+    "product_name": "...",
+    "transaction_provider": {
+        "id": 2,
+        "name": "test"
     }
 }
 ```
@@ -27,34 +29,44 @@ const result = {
 ## Lists
 It reads each item of a list:
 
-```javascript
-const input = {
-    products: [
-        { name: "pencil" },
-        { name: "paper" },
+```json title="Input"
+{
+    "products": [
+        { "name": "pencil" },
+        { "name": "paper" }
     ]
 }
+```
 
-const query = `{
+```qmap
+{
     products.name
-}`
+}
+```
 
-const result = {
-    products_name: [ 'pencil', 'paper' ]
+```json title="Result"
+{
+    "products_name": [ "pencil", "paper" ]
 }
 ```
 
 A list inside of another one gives a list of lists:
 
-```javascript
-const input = {
-  objects: [
-    { id: 1, objects: [{ value: 10 }, { value: 15 }] },
-    { id: 2, objects: [{ value: 20 }, { value: 25 }] },
+```json title="Input"
+{
+  "objects": [
+    { "id": 1, "objects": [{ "value": 10 }, { "value": 15 }] },
+    { "id": 2, "objects": [{ "value": 20 }, { "value": 25 }] }
   ]
 }
+```
 
-const query = `{
+```qmap
+{
   result: objects.objects.value
-}` // { result: [ [ 10, 15 ], [ 20, 25 ] ] }
+}
+```
+
+```json title="Result"
+{ "result": [[10, 15], [20, 25]] }
 ```

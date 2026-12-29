@@ -61,6 +61,12 @@ etapa solo necesita lo que lee la siguiente. Si dice `false`, quitar ese campo n
 
 La documentación pública (README, `docs`, `llms.txt`) y los mensajes de error están en inglés.
 
+En `docs`, el código que depende del servidor va dentro de `<Languages>`, con Go primero y después TypeScript. La sintaxis
+va en bloques ` ```qmap `, sin lenguaje. Los tests compilan esas queries (`docs.test.ts`) y los ejemplos de Go
+(`docs_test.go`).
+
+Los nombres públicos no se abrevian (`engine`, no `q`) y significan lo mismo en los dos motores.
+
 ## Seguridad
 Las queries vienen de fuera:
 - Nada de `eval` ni `new Function`.

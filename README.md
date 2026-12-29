@@ -38,12 +38,12 @@ And gets only that:
 `includes` tells you if the response needs a field *before* you query the database. It takes the query, the role and
 the renamed fields into account, so there is a join only when somebody needs it.
 
-```javascript
-const { includes, apply } = qmap(query, { schema: user.role })
-
-const product = await findProduct(id, {
-  withProvider: includes(["provider"])
-})
+```go
+query, err := engine.Compile(body, qmap.WithSchema(user.Role))
+// ...
+product, err := findProduct(id, query.Includes("provider"))
+// ...
+result, err := query.Apply(product)
 ```
 
 ![There is a join only if the query asks for the provider](./docs/static/img/demos/includes.svg)
@@ -54,19 +54,50 @@ The `schemas` live in the server. The same query returns only what the role allo
 ![The same query with the roles admin and client](./docs/static/img/demos/schemas.svg)
 
 ## Server
-### Node.js
+There is an engine for Go and another one for TypeScript, without dependencies. Use the one of your server: the language,
+the limits and the results are the same, and both run the same tests.
+
+### Go
+```bash
+go get github.com/gbenm/qmap/go
+```
+
+It reads structs by their `json` names, maps and slices.
+
+```go
+// once, when the server starts
+engine, err := qmap.New(qmap.Config{
+	Functions: map[string]qmap.Function{"currency": currency},
+	Schemas: `{
+		admin { ... },
+		client { id, name, price_cents, provider { name } }
+	}`,
+})
+
+// for each request
+query, err := engine.Compile(body, qmap.WithSchema(user.Role))
+
+var queryError *qmap.QueryError
+if errors.As(err, &queryError) {
+	// a response 400 with queryError.Errors
+}
+```
+
+See the [complete server](https://gbenm.github.io/qmap/docs/server).
+
+### TypeScript and JavaScript
 ```bash
 npm install @qmap/engine
 ```
 
-No dependencies, and it works with any framework.
+It works with any framework.
 
 ```javascript
 import express from "express"
-import { qmapCreator } from "@qmap/engine"
+import { createQmap } from "@qmap/engine"
 
 // once, when the server starts
-const qmap = qmapCreator({
+const qmap = createQmap({
   functions: {
     currency: (cents) => `$${(cents / 100).toFixed(2)}`
   },
@@ -98,25 +129,6 @@ app.get("/products/:id", getProduct)
 ```
 
 Without a query, the response has everything that the schema allows.
-
-### Go
-```bash
-go get github.com/gbenm/qmap/go
-```
-
-The same language with the same results. It reads maps and structs, by their `json` names.
-See the [Go guide](https://gbenm.github.io/qmap/docs/go).
-
-```go
-query, err := q.Compile(body, qmap.WithSchema(user.Role))
-if err != nil {
-	http.Error(w, err.Error(), http.StatusBadRequest)
-	return
-}
-
-product := findProduct(id, query.Includes("provider"))
-result, err := query.Apply(product)
-```
 
 ## Client
 Any HTTP client works, the query is only text:
@@ -156,7 +168,7 @@ fetch(`/products/1?query=${encodeURIComponent(query)}`)
 ```
 
 ## Queries come from outside
-- An invalid query is reported in `errors`, and it's never applied partially.
+- An invalid query is an error with the line and the column, and it's never applied partially.
 - There are [limits](https://gbenm.github.io/qmap/docs/create-instance#limits) of length, depth, nodes and operations,
   enabled by default.
 - Always use a `schema` if the object has data that the client must not see.
@@ -169,7 +181,7 @@ fetch(`/products/1?query=${encodeURIComponent(query)}`)
 - [Documentation](https://gbenm.github.io/qmap/): all the syntax, predefined queries and cache
 - [llms.txt](https://gbenm.github.io/qmap/llms.txt): the language in one page, for AI agents
 - [Migrate to version 2](https://gbenm.github.io/qmap/docs/migration-v2) ·
-  [Documentation of version 1](https://gbenm.github.io/qmap/docs/1.x/intro) (Spanish)
+  [Documentation of version 1](https://gbenm.github.io/qmap/docs/1.x/intro)
 - [Changelog](./packages/engine/CHANGELOG.md)
 
 This repository has both engines and the client. They share the cases in [`spec`](./spec), so they always do the same.

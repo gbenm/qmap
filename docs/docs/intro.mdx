@@ -3,9 +3,6 @@ sidebar_position: 1
 ---
 # Intro
 
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
-
 Let the clients of your REST API choose the fields they get, without losing control of what they can see.
 
 Your endpoint returns this, and most screens need two fields:
@@ -22,11 +19,11 @@ Your endpoint returns this, and most screens need two fields:
 
 The client sends a query with what it needs:
 
-```javascript
-const query = `{
+```qmap
+{
   name,
   price: currency(price_cents)
-}`
+}
 ```
 
 And gets only that:
@@ -39,39 +36,55 @@ And gets only that:
 
 ## Quick start
 
-<Tabs>
-  <TabItem value="npm" label="NPM">
+<Languages>
 
-  ```bash
-  npm install @qmap/engine
-  ```
+```bash
+go get github.com/gbenm/qmap/go
+```
 
-  </TabItem>
-  <TabItem value="yarn" label="Yarn">
+```bash
+npm install @qmap/engine
+```
 
-  ```bash
-  yarn add @qmap/engine
-  ```
+</Languages>
 
-  </TabItem>
-  <TabItem value="go" label="Go">
+<Languages>
 
-  ```bash
-  go get github.com/gbenm/qmap/go
-  ```
+```go
+// once, when the server starts
+engine, err := qmap.New(qmap.Config{
+	Functions: map[string]qmap.Function{
+		"currency": func(args ...any) (any, error) {
+			cents, _ := args[0].(int)
+			return fmt.Sprintf("$%.2f", float64(cents)/100), nil
+		},
+	},
+})
+if err != nil {
+	log.Fatal(err)
+}
 
-  </TabItem>
-</Tabs>
+// for each request
+query, err := engine.Compile("{ name, price: currency(price_cents) }")
+if err != nil {
+	return err // the query isn't valid
+}
 
-This is for Node.js, there is also a [guide for Go](./go).
+query.Includes("provider") // false, the join isn't needed
 
-```javascript
-import { qmapCreator } from "@qmap/engine"
+result, err := query.Apply(map[string]any{
+	"id": 1, "name": "Pencil", "price_cents": 250,
+})
+// map[name:Pencil price:$2.50]
+```
+
+```typescript
+import { createQmap } from "@qmap/engine"
 
 // once, when the server starts
-const qmap = qmapCreator({
+const qmap = createQmap({
   functions: {
-    currency: (cents) => `$${(cents / 100).toFixed(2)}`
+    currency: (cents: number) => `$${(cents / 100).toFixed(2)}`
   }
 })
 
@@ -79,9 +92,32 @@ const qmap = qmapCreator({
 const { errors, includes, apply } = qmap("{ name, price: currency(price_cents) }")
 
 errors // undefined, the query is valid
+
 includes(["provider"]) // false, the join isn't needed
-apply({ id: 1, name: "Pencil", price_cents: 250 }) // { name: "Pencil", price: "$2.50" }
+
+apply({ id: 1, name: "Pencil", price_cents: 250 })
+// { name: "Pencil", price: "$2.50" }
 ```
+
+</Languages>
+
+Next: a [complete server](./server).
+
+## Go or TypeScript
+Use the one of your server. The query runs inside of it, next to the database, so there isn't another service to call.
+That's the only reason to have two packages: the language, the limits and the results are the same, and both run the same
+tests.
+
+| | Go | TypeScript |
+|---|---|---|
+| Package | `github.com/gbenm/qmap/go` | `@qmap/engine` |
+| Reads | structs by their `json` names, maps and slices | objects and arrays |
+| Mistakes in the query | `*qmap.QueryError` | `errors` |
+| Many requests | one engine for all the goroutines | one instance for the process |
+| Cache | an interface with `Get` and `Set` | classes that you can combine |
+| Dependencies | none | none |
+
+The [typed client](./client) works with both.
 
 ## What a query can do
 
@@ -104,21 +140,20 @@ The server can also use [schemas](./create-instance#schemas) to limit the data o
 The HTTP method [`QUERY`](https://www.rfc-editor.org/rfc/rfc10008) (RFC 10008) fits qmap: it's safe, idempotent and
 cacheable like `GET`, but the query goes in the body like in `POST`.
 
-```javascript
-fetch("/products/1", {
-  method: "QUERY",
-  headers: { "Content-Type": "text/plain" },
-  body: "{ name, provider { name } }"
-})
+```http
+QUERY /products/1
+Content-Type: text/plain
+
+{ name, provider { name } }
 ```
 
 From another origin, the browser sends a CORS request first: add `QUERY` to `Access-Control-Allow-Methods`.
 
-If your proxy, CDN or client doesn't support it yet, use `GET` and always encode the query, because `&`, `#`, `%` and `+`
-mean something else in a URL:
+If your proxy, CDN or client doesn't support it yet, use `GET` with the query in the URL. Always encode it, because `&`,
+`#`, `%` and `+` mean something else there:
 
-```javascript
-fetch(`/products/1?query=${encodeURIComponent(query)}`)
+```http
+GET /products/1?query=%7B%20name%20%7D
 ```
 
 With TypeScript, the [client](./client) does it for you and knows the type of the response.

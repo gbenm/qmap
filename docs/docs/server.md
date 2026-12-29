@@ -2,13 +2,12 @@
 sidebar_position: 5
 ---
 
-# Go
+# A complete server
 
-```bash
-go get github.com/gbenm/qmap/go
-```
+An endpoint that validates the query, limits what the role can see, and only looks for the provider if somebody asks for
+it:
 
-It's the same language with the same results: both engines run the same tests. Only the API changes.
+<Languages>
 
 ```go
 package main
@@ -18,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 
 	qmap "github.com/gbenm/qmap/go"
@@ -37,12 +37,12 @@ type Product struct {
 
 func main() {
 	// once, it's safe for concurrent use
-	q, err := qmap.New(qmap.Config{
+	engine, err := qmap.New(qmap.Config{
 		Schemas: `{
 			admin { ... },
 			client { id, name, price_cents, provider { name } }
 		}`,
-		Functions: map[string]qmap.Func{
+		Functions: map[string]qmap.Function{
 			"currency": func(args ...any) (any, error) {
 				cents, ok := args[0].(int)
 				if !ok {
@@ -53,7 +53,7 @@ func main() {
 		},
 	})
 	if err != nil {
-		panic(err)
+		log.Fatal(err)
 	}
 
 	http.HandleFunc("QUERY /products/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -63,11 +63,11 @@ func main() {
 			return
 		}
 
-		query, err := q.Compile(string(body), qmap.WithSchema("client"))
+		query, err := engine.Compile(string(body), qmap.WithSchema("client"))
 		var queryError *qmap.QueryError
 		if errors.As(err, &queryError) {
 			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]any{"errors": []string{queryError.Message}})
+			json.NewEncoder(w).Encode(map[string]any{"errors": queryError.Errors})
 			return
 		}
 		if err != nil {
@@ -88,28 +88,64 @@ func main() {
 		json.NewEncoder(w).Encode(result)
 	})
 
-	http.ListenAndServe(":8080", nil)
+	log.Fatal(http.ListenAndServe(":8080", nil))
 }
 ```
 
-## Data
+```typescript
+import express from "express"
+import { createQmap } from "@qmap/engine"
+
+// once
+const qmap = createQmap({
+  functions: {
+    currency: (cents: number | null) => cents === null ? null : `$${(cents / 100).toFixed(2)}`
+  },
+  schemas: `{
+    admin { ... },
+    client { id, name, price_cents, provider { name } }
+  }`
+})
+
+const app = express()
+
+// Express 5, whose types say that some HTTP methods could be missing
+app.query!("/products/:id", express.text({ limit: "40kb" }), (req, res) => {
+  const { errors, includes, apply } = qmap(req.body, { schema: "client" })
+
+  if (errors) {
+    return res.status(400).json({ errors })
+  }
+
+  const product = {
+    id: 1,
+    name: "Pencil",
+    price_cents: 250,
+    provider: includes(["provider"]) ? { id: 7, name: "ACME" } : null
+  }
+
+  res.json(apply(product))
+})
+
+app.listen(8080)
+```
+
+</Languages>
+
+Try it:
+
+```bash
+curl -X QUERY localhost:8080/products/1 -H "Content-Type: text/plain" -d "{ name, price: currency(price_cents) }"
+# {"name":"Pencil","price":"$2.50"}
+```
+
+- The schema must come from the session of the user, never from the request.
+- Without a query, the response has everything that the schema allows.
+- An error of the query is for the client, and any other error is a mistake of the server.
+
+## Structs in Go
 - `Apply` reads maps, slices and structs. The fields of the structs have their `json` names, and the ones with `json:"-"`
   or without export don't exist for the queries.
 - A struct with its own JSON, like `time.Time`, is a value: it doesn't have fields.
 - The functions receive the values with their type in Go. The numbers in the query are `float64`, and a missing value is
   `nil`.
-
-## Differences with Node.js
-
-| Node.js | Go |
-|---|---|
-| `qmapCreator(options)` | `qmap.New(qmap.Config{})` |
-| `qmap(query, { schema, variables })` | `q.Compile(query, qmap.WithSchema(s), qmap.WithVariables(v))` |
-| `errors` | `*qmap.QueryError`, for a response 400 |
-| unknown schema: throws an error | `qmap.ErrSchemaNotFound` |
-| `includes(["provider", "name"])` | `query.Includes("provider", "name")` |
-| `apply(data)` | `query.Apply(data)` |
-| `apply(data, { over: ["data"] })` | `query.ApplyOver(data, "data")` |
-| `maxNodes: Infinity` | `MaxNodes: -1` |
-| `CacheStore` | `qmap.Cache`, an interface with `Get` and `Set` |
-| `mode: "only-cache"` | `qmap.OnlyCache`, returns `qmap.ErrCacheMiss` |

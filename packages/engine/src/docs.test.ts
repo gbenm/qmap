@@ -14,9 +14,9 @@ const files = [
   ...listFiles(join(root, "docs/docs")).filter(name => /\.mdx?$/.test(name))
 ]
 
-/** `const query = ...`, `qmap(...)`, `schemas: ...` and `queries: ...`, it doesn't include the inline code */
-const findQueries = (text: string) => [...text.matchAll(/(?:query\d? = |qmap\(|schemas: |queries: )(?:`([^`]*)`|"(.*?)"(?=[,)\n ]))/g)]
-  .map(([, multiline, line]) => multiline ?? line)
+/** The blocks of qmap, and the queries inside of the code of TypeScript and Go. It doesn't include the inline code */
+const findQueries = (text: string) => [...text.matchAll(/(?:```qmap\n([^]*?)\n```|(?:query = |qmap\(|Compile\(|schemas: |queries: |Schemas: +|Queries: +)(?:`([^`]*)`|"(.*?)"(?=[,)\n ])))/g)]
+  .map(([, block, multiline, line]) => block ?? multiline ?? line)
   // the documentation of `errors` shows this mistake
   .filter(query => query !== "{ id, name")
 

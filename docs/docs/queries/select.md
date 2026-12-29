@@ -4,15 +4,15 @@ sidebar_position: 1
 # Select
 Choose the fields of the result.
 
-```javascript
-const query = `{
+```qmap
+{
     id,
     description,
     provider {
         name
     },
     "an extra field"
-}`
+}
 ```
 
 - Without a selection, the field is returned complete.

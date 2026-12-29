@@ -5,31 +5,35 @@ sidebar_position: 8
 # Global access
 `&.` reads from the start of the input, to move a value to an inner level.
 
-```javascript
-const input = {
-    provider: {
-        id: 10,
-        name: "TheOne"
+```json title="Input"
+{
+    "provider": {
+        "id": 10,
+        "name": "TheOne"
     },
-    transaction: {
-        id: 100,
-        product_name: "Pants"
+    "transaction": {
+        "id": 100,
+        "product_name": "Pants"
     }
 }
+```
 
-const query = `{
+```qmap
+{
     transaction {
         id,
         product_name,
         provider: &.provider.name
     }
-}`
+}
+```
 
-const result = {
-    transaction: {
-        id: 100,
-        product_name: "Pants",
-        provider: "TheOne"
+```json title="Result"
+{
+    "transaction": {
+        "id": 100,
+        "product_name": "Pants",
+        "provider": "TheOne"
     }
 }
 ```
