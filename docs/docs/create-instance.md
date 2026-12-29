@@ -16,7 +16,8 @@ const qmap = qmapCreator({
     schemas: undefined,
     queries: undefined,
     cache: undefined,
-    mode: undefined
+    mode: undefined,
+    limits: undefined
 })
 ```
 
@@ -98,6 +99,11 @@ qmap(query, {
     schema: "admin"
 })
 ```
+
+Si el `schema` indicado no existe (ni en la instancia ni en su `extends`), se lanza
+un error. Si no se indica ninguno, no se filtra la información.
+
+`qmapCreator` lanza un error si `schemas` o `queries` tienen errores de sintaxis.
 
 Si tiene trozos repetidos puede reutilizarlos usando `spread`:
 
@@ -197,7 +203,7 @@ const qmap = qmapCreator({
     admin {
       ... // puede consultar todo
       // también podría no definirlo
-    },,
+    },
     client {
       name,
       price
@@ -228,6 +234,35 @@ una excepción
 - `"normal"` **(por defecto)** utiliza el cache si el valor se encuentra, en otro
  caso compila y guarda, si existe un cache, de otro modo funciona al igual que `compiler`
 - `"compiler"` siempre compila la query
+
+### `limits`
+Una query corta puede costar mucho, por ejemplo al anidar [spreads](./queries/spread) o al
+recorrer un arreglo dentro de sí mismo con [global access](./queries/global-access).
+Los límites evitan que un cliente bloquee el servidor.
+
+| Límite | Por defecto | Qué cuenta | Al superarlo |
+|---|---|---|---|
+| `maxLength` | 10 000 | caracteres de la query | `errors` |
+| `maxDepth` | 20 | niveles, con los spreads expandidos | `errors` |
+| `maxNodes` | 1 000 | nodos, con los spreads expandidos | `errors` |
+| `maxOperations` | 5 000 000 | campos que procesa `apply`, incluye el schema | `apply` lanza un error |
+
+```javascript
+const qmap = qmapCreator({
+  limits: {
+    maxNodes: 200,
+    maxOperations: Infinity // sin límite
+  }
+})
+```
+
+- Los que no se indican se toman de `extends` o del valor por defecto.
+- `maxLength`, `maxDepth` y `maxNodes` no se aplican a `schemas` ni a `queries`, porque los escribe el servidor.
+
+:::caution
+Un cliente puede pedir varias veces el mismo campo (`a: items, b: items`), lo que
+multiplica el tamaño de la respuesta. Si sus objetos son grandes, reduzca `maxNodes`.
+:::
 
 ### `cache`
 Recibe el cache (de tipo `CacheStore`) que se va utilizar en la instancia actual y sus

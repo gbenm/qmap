@@ -17,3 +17,4 @@ const query = `{
     ...,
     upperCase(name)
 }`
+```

@@ -6,9 +6,16 @@ sidebar_position: 1
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-Manipule JSONs y transforme los datos a su parecer.
+Deje que el cliente elija los campos de su API REST, sin perder el control de lo que puede ver.
+
+![El cliente pide name y price y la API responde solo esos campos](/img/demos/select.svg)
 
 ## Características principales
+- [Saber qué se pidió](./instance#includes) antes de consultar la base de datos
+  ```javascript
+  const { includes } = qmap(`{ name, provider { name } }`)
+  includes(["provider"]) // true, hace falta el join
+  ```
 - [Selección](./queries/select) sobre los datos
   ```javascript
   const query = `{
@@ -43,7 +50,7 @@ Manipule JSONs y transforme los datos a su parecer.
   ```
 - Niveles de Acceso ([schemas](./create-instance#schemas))
   ```javascript
-  const query = `{ name, secrect }`
+  const query = `{ name, secret }`
   qmap(query, {
     schema: "master"
   }) // el resultado final evitará que obtenga datos que no se permitan desde "master"
@@ -120,7 +127,28 @@ Manipule JSONs y transforme los datos a su parecer.
   // result = { id: 1, name: "qmap" }
   ```
 
-## Siguiente pasos
+## Enviar la query por HTTP
+El método HTTP [`QUERY`](https://www.rfc-editor.org/rfc/rfc10008) (RFC 10008) es ideal para qmap:
+es seguro, idempotente y se puede guardar en cache como `GET`, pero la query viaja en el cuerpo como en `POST`.
+
+```javascript
+fetch("/products/1", {
+  method: "QUERY",
+  headers: { "Content-Type": "text/plain" },
+  body: "{ name, provider { name } }"
+})
+```
+
+Desde otro origen, el navegador hace antes una petición de CORS: agregue `QUERY` a `Access-Control-Allow-Methods`.
+
+Si su proxy, CDN o cliente todavía no lo admite, use `GET` y codifique siempre la query, porque `&`, `#`, `%` y `+`
+tienen otro significado en una URL:
+
+```javascript
+fetch(`/products/1?query=${encodeURIComponent(query)}`)
+```
+
+## Siguientes pasos
 
 - [Creación de instancias QMAP](./create-instance)
 - [La instancia](./instance)

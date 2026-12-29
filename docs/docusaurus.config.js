@@ -10,7 +10,7 @@ const githubURL = "https://github.com/gbenm/qmap"
 /** @type {import("@docusaurus/types").Config} */
 const config = {
   title: "QMAP",
-  tagline: "JSON manipulation engine",
+  tagline: "El cliente elige los campos, el servidor pone los límites",
   url: "https://gbenm.github.io",
   baseUrl: "/qmap/",
   trailingSlash: false,
@@ -42,6 +42,11 @@ const config = {
           // Remove this to remove the "edit this page" links.
           editUrl:
             `${githubURL}/tree/main/docs/`,
+          lastVersion: "current",
+          versions: {
+            current: { label: "2.x" },
+            "1.x": { label: "1.x", banner: "unmaintained" },
+          },
         },
         theme: {
           customCss: require.resolve("./src/css/custom.css"),
@@ -65,6 +70,10 @@ const config = {
             docId: "intro",
             position: "left",
             label: "Docs",
+          },
+          {
+            type: "docsVersionDropdown",
+            position: "left",
           },
           {
             href: githubURL,

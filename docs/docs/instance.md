@@ -17,6 +17,13 @@ Es el string que representa su query, también es posible pasar
 `null` y `undefined` que representan que no se hará ninguna
 transformación (`""`, `"{}"` también representan lo mismo)
 
+Si es inválida, `errors` tiene los mensajes y `apply` lanza un error. Es `undefined` si
+no hay errores:
+```javascript
+const { errors } = qmap("{ id, name")
+// ['line 1, col 10: unexpected end of query, expected "," or "}"']
+```
+
 ### `options`
 Es un objeto opcional que permite definir el `schema` y las `variables` por default
 (ambos pueden ser sobreescritos), **schema** le hace saber a la función cuál de los
@@ -55,6 +62,8 @@ const qmap = qmapCreator()
 const { errors } = qmap("{ id, name }")
 ```
 ### `includes`
+![Solo se hace el join si la query pide el proveedor](/img/demos/includes.svg)
+
 Es una función que permite comprobar si el `path`
 (dónde está alojado un objeto dentro del JSON)
 se debe agregar. Respeta a los `schemas` y a las

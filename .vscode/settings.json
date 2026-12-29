@@ -1,11 +1,3 @@
 {
-    "antlr4.generation": {
-        "additionalParameters": "-Dlanguage=JavaScript",
-        "alternativeJar": "./antlr4.jar",
-        "mode": "external",
-        "outputDir": "../src/compiler/syntax",
-        "listeners": true
-    },
-    "antlr4.referencesCodeLens.enabled": false,
-    "jest.autoRun": {}
+  "jest.autoRun": {}
 }
