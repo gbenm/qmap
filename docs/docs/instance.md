@@ -59,6 +59,44 @@ A wrong option is a mistake of the server, so it isn't there:
 
 In TypeScript, if you ignore the `errors`, `apply` throws an error and `includes` returns `false`.
 
+## Unknown fields
+A field that the schema doesn't have is `null` in the result, it isn't an error: the same query works for many roles. But a
+person or an AI agent could think that there is no data. The unknown fields tell you which ones they are:
+
+<Languages>
+
+```go
+engine, err := qmap.New(qmap.Config{Schemas: "{ agent { items { date, amount } } }"})
+if err != nil {
+	return err
+}
+
+query, err := engine.Compile("{ items { date, amont } }", qmap.WithSchema("agent"))
+if err != nil {
+	return err
+}
+
+query.UnknownFields()
+// [items.amont doesn't exist. Available: date, amount]
+```
+
+```typescript
+const qmap = createQmap({ schemas: "{ agent { items { date, amount } } }" })
+
+const { unknownFields } = qmap("{ items { date, amont } }", { schema: "agent" })
+// ["items.amont doesn't exist. Available: date, amount"]
+```
+
+</Languages>
+
+You decide what to do with them: an error before you read the data, or the result with the messages next to it.
+
+- It compares the query with the schema and doesn't need the data, so a list without items isn't a problem.
+- A field that the role can't see has the same message as one that doesn't exist.
+- It can't check what a schema has with `...`, or a field that is in the schema without a selection: `provider` accepts
+  any field inside, `provider { name }` only accepts `name`.
+- A wrong name in an exclusion, like `!amont`, is also there.
+
 ## Includes
 Tells you if the result needs a field of your data. Use it before you fetch the data, to avoid joins, requests and
 expensive calculations.

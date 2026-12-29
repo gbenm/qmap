@@ -28,7 +28,7 @@ Lo que no cabe en un caso compartido (cache, structs de Go, tipos de TypeScript)
 proyecto, también en rojo antes de implementar. Un error corregido empieza igual: con el caso que lo reproduce.
 
 Un caso tiene `name`, `query`, `input` y `output` o `error`. Opcionales: `schemas`, `queries`, `schema`, `variables`,
-`limits` e `includes` (`{ "provider.name": true }`). Las funciones disponibles están en `spec/run.cjs` y en
+`limits`, `includes` (`{ "provider.name": true }`) y `unknownFields` (los avisos, en orden). Las funciones disponibles están en `spec/run.cjs` y en
 `go/spec_test.go`: si agrega una, agréguela en los dos.
 
 ## Comandos
@@ -42,7 +42,7 @@ yarn build
 ```
 
 Después de cambiar un motor ejecute también, con el build hecho, `yarn fuzz [semilla]`. Con queries aleatorias comprueba que
-Go y TypeScript dan lo mismo y que `includes` no omite nada. Si falla, agregue ese caso a `spec/cases.json`.
+Go y TypeScript dan lo mismo, que `includes` no omite nada y que `unknownFields` no miente. Si falla, agregue ese caso a `spec/cases.json`.
 
 `yarn bench` compara la velocidad de los dos con el mismo trabajo (`spec/bench.cjs` y `go/bench_test.go`). Si cambia mucho,
 actualice la tabla de `docs/docs/intro.mdx` y la del README.
@@ -55,6 +55,7 @@ Las piezas tienen el mismo nombre y la misma responsabilidad en los dos motores:
 | Texto a nodos | `compiler/parser.ts` (con la gramática) | `lexer.go`, `parser.go` |
 | Límites | `compiler/limits.ts` | `checkLimits` en `parser.go` |
 | Qué campos se necesitan (`includes`) | `compiler/indexGenerator`, `engine/instance/usage.ts` | `index.go` |
+| Campos que no existen (`unknownFields`) | `engine/instance/unknownFields.ts` | `fields.go` |
 | Aplicar la query | `engine/definition` | `eval.go` |
 | Leer los datos | `utils/index.ts` | `values.go` |
 | Objetos del resultado | objetos de JavaScript | `object.go` |

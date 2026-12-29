@@ -141,6 +141,8 @@ fetch(`/products/1?query=${encodeURIComponent(query)}`)
 - An invalid query is an error with the line and the column, and it's never applied partially.
 - There are [limits](https://gbenm.github.io/qmap/docs/create-instance#limits) of length, depth, nodes and operations,
   enabled by default.
+- The [unknown fields](https://gbenm.github.io/qmap/docs/instance#unknown-fields) tell a person or an AI agent that a name
+  is wrong, and which ones are available.
 - Always use a `schema` if the object has data that the client must not see.
 
 ## When to use something else

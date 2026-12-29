@@ -107,6 +107,7 @@ const { errors, includes, apply } = qmap(body, { schema: "client" })
 
 - The braces around the schemas are required.
 - An unknown schema is an error, the data is never returned without a filter.
+- A field that isn't in the schema is `null`, and it's in the [unknown fields](./instance#unknown-fields).
 - Without a schema the data isn't filtered. Use the default schema to have one always.
 
 A schema is a query, so it can also rename or use functions. The client sees the new names:

@@ -27,7 +27,7 @@ Rules:
 - `"text"` is a field name. A string literal is `@{"text"}`, and it's only valid as an argument.
 - Variables: `take(items, @count)`. The server decides their values.
 - `product { id }` selects a field of the input, `product: { id }` creates an object.
-- A missing field is null, it isn't an error.
+- A missing field is null, it isn't an error. Don't read it as "there is no data": the name could be wrong.
 - Only the functions that the server declares exist. If one is unknown, the error lists the available ones.
 - Limits by default: 10000 characters, 20 levels, 1000 nodes.
 
@@ -52,6 +52,7 @@ var queryError *qmap.QueryError
 if errors.As(err, &queryError) {
 	// respond 400 with { "errors": queryError.Errors }
 }
+unknown := query.UnknownFields() // ["nme doesn't exist. Available: id, name, price_cents, provider"]
 product, err := findProduct(id, query.Includes("provider"))
 result, err := query.Apply(product) // structs by their json names, maps and slices
 ```
@@ -68,14 +69,17 @@ const qmap = createQmap({
 })
 
 // for each request
-const { errors, includes, apply } = qmap(query, { schema: user.role })
+const { errors, unknownFields, includes, apply } = qmap(query, { schema: user.role })
 if (errors) return respond(400, { errors })
+// unknownFields: ["nme doesn't exist. Available: id, name, price_cents, provider"]
 const product = await findProduct(id, { withProvider: includes(["provider"]) })
 respond(200, apply(product))
 ```
 
 - Always check the errors before apply, and use a schema if the data has something private.
 - In both, includes receives the path in the data of the server, not in the response, and ignores the lists.
+- The unknown fields are the ones that the schema doesn't have. For an AI agent, e.g. in an MCP server, return them as an
+  error or next to the result. They can't check what a schema has with `...`.
 - If includes returns false, omitting that field doesn't change the result.
 
 ## More
