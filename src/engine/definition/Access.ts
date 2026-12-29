@@ -1,5 +1,5 @@
 import { AccessQueryNode } from "@qmap/compiler"
-import { isNullable } from "@qmap/utils"
+import { isNullable, readField } from "@qmap/utils"
 import { apply } from "../instance/features/apply/common"
 import { ExecutionContext, ApplyDefinitionContext as GeneralApplyDefinitionContext } from "../instance/features/types"
 import GlobalAccessDefinition from "./GlobalAccess"
@@ -49,9 +49,11 @@ function getResultItemFromAccessNode({context, definitions, keys, target}: {
 
   const [currentKey, ...restOfKeys] = keys
 
-  if (Array.isArray(target[currentKey])) {
-    return target[currentKey].map((item) => getResultItemFromAccessNode({context, definitions, keys: restOfKeys, target: item}))
+  const value = readField(target, currentKey)
+
+  if (Array.isArray(value)) {
+    return value.map((item) => getResultItemFromAccessNode({context, definitions, keys: restOfKeys, target: item}))
   } else {
-    return getResultItemFromAccessNode({context, definitions, keys: restOfKeys, target: target[currentKey]})
+    return getResultItemFromAccessNode({context, definitions, keys: restOfKeys, target: value})
   }
 }

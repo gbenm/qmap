@@ -1,5 +1,9 @@
 export const isNullable = (obj: any) => obj === null || obj === undefined
 
+/** e.g. constructor would give access to the class of the target, like the configuration of an ORM model */
+export const readField = (obj: any, key: string) =>
+  key in Object.prototype && !Object.prototype.hasOwnProperty.call(obj, key) ? undefined : obj[key]
+
 export function getValue<R = any>(obj: any, keys: string[], getter = (value: any, key: string) => value[key]): R {
   let value = obj
 

@@ -1,3 +1,4 @@
+import { isNullable } from "@qmap/utils"
 import { Nullable } from "@qmap/utils/types"
 import { QMapContext, QMapFunction } from "../creator/types"
 import { QMapQuery } from "../types"
@@ -7,7 +8,9 @@ export function findInContext<T>(context: Nullable<QMapContext<any, any>>, type:
     return null
   }
 
-  return context[type][target] ?? findInContext<T>(context.extends, type, target)
+  const own = Object.prototype.hasOwnProperty.call(context[type], target) ? context[type][target] : null
+
+  return own ?? findInContext<T>(context.extends, type, target)
 }
 
 export function findQuery(context: Nullable<QMapContext<any, any>>, query: Nullable<string>): Nullable<QMapQuery> {
@@ -15,7 +18,18 @@ export function findQuery(context: Nullable<QMapContext<any, any>>, query: Nulla
 }
 
 export function findSchema(context: Nullable<QMapContext<any, any>>, schema: Nullable<string>): Nullable<QMapQuery> {
-  return findInContext<QMapQuery>(context, "schemas", schema)
+  if (isNullable(schema)) {
+    return null
+  }
+
+  const found = findInContext<QMapQuery>(context, "schemas", schema)
+
+  // without this, a wrong name would return the data unfiltered
+  if (!found) {
+    throw new Error(`Schema "${schema}" not found`)
+  }
+
+  return found
 }
 
 export function findFunction(context: Nullable<QMapContext<any, any>>, functionName: Nullable<string>): Nullable<QMapFunction> {

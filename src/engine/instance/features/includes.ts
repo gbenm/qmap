@@ -1,5 +1,6 @@
 import { RootQueryNode, QMapIndex } from "@qmap/compiler"
 import { QMapQuery } from "@qmap/engine/types"
+import { isNullable } from "@qmap/utils"
 import { Nullable } from "@qmap/utils/types"
 import { QMapContext } from "../../creator/types"
 import { QMapIncludesOptions } from "../types"
@@ -41,7 +42,7 @@ function _includes(query: Pick<QMapQuery, "descriptor">, target: string[]) {
 
 export function includes(this: IncludesContext, target: string[], overrideOptions?: Nullable<QMapIncludesOptions>): boolean {
   if (overrideOptions) {
-    if (overrideOptions.schema) {
+    if (!isNullable(overrideOptions.schema)) {
       this.schema = findSchema(this.context, overrideOptions.schema)
     }
   }

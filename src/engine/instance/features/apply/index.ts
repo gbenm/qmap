@@ -1,4 +1,4 @@
-import { getValue, mergeObjects } from "@qmap/utils"
+import { getValue, isNullable, mergeObjects } from "@qmap/utils"
 import { Nullable } from "@qmap/utils/types"
 import { findFunction, findSchema } from "@qmap/engine/instance/utils"
 import { ApplyContext, ApplyOptions, ExecutionContext } from "../types"
@@ -28,7 +28,7 @@ export function apply<R = any>(this: ApplyContext, initialTarget: any, options?:
 
 function overrideOptions(applyContext: ApplyContext, options: Nullable<ApplyOptions>) {
   if (options) {
-    if (options.schema) {
+    if (!isNullable(options.schema)) {
       applyContext.schema = findSchema(applyContext.context, options.schema)
     }
     if (options.variables) {

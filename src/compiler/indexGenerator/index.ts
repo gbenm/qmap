@@ -108,6 +108,11 @@ type ParentNode<K extends string> = {
   [k in K]: QueryNode[]
 }
 
+/** without prototype, otherwise a field named __proto__ would write in Object.prototype */
+function createMap<T>(): { [key: string]: T } {
+  return Object.create(null)
+}
+
 class IndexStore {
   private index: QMapIndex
   private scopes: IndexStoreScope[]
@@ -115,8 +120,8 @@ class IndexStore {
   private snapshot: QMapIndex
 
   constructor() {
-    this.index = { index: {} }
-    this.snapshot = { index: {} }
+    this.index = { index: createMap() }
+    this.snapshot = { index: createMap() }
     this.scopes = [
       { id: 0, path: [] }
     ]
@@ -162,7 +167,7 @@ class IndexStore {
 
     if (!targetIndex) {
       scopedIndex.index[scope] = {
-        index: {}
+        index: createMap()
       }
     }
 
@@ -184,7 +189,7 @@ class IndexStore {
         .reduce((excludeIndex, target) => {
           excludeIndex[target] = true
           return excludeIndex
-        }, {})
+        }, createMap<boolean>())
     }
 
     this.scopes.shift()
@@ -196,7 +201,7 @@ class IndexStore {
       scopedIndex.all = true
     } else {
       this.takeExcludesSnapshot()
-      scopedIndex.exclude = {}
+      scopedIndex.exclude = createMap()
     }
   }
 
@@ -204,7 +209,7 @@ class IndexStore {
     const scopedIndex = this.scopedIndex()
     if (scopedIndex.all) {
       if (!scopedIndex.exclude) {
-        scopedIndex.exclude = {}
+        scopedIndex.exclude = createMap()
       }
       scopedIndex.exclude[name] = true
     }
@@ -228,7 +233,7 @@ class IndexStore {
   private getValueFromIndexExcludesSnapshot(path: string[]): QMapIndex {
     return getValue(this.snapshot, path, (value: QMapIndex, key) => {
       if (!value.index[key]) {
-        value.index[key] = { index: {} }
+        value.index[key] = { index: createMap() }
       }
       return value.index[key]
     })
