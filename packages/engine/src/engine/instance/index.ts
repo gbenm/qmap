@@ -5,6 +5,7 @@ import { createDefinitionsTree, isDefinitionsTree } from "../definition"
 import RootDefinition from "../definition/Root"
 import { CacheMissError } from "./errors"
 import { includes, apply } from "./features"
+import { ApplyContext } from "./features/types"
 import { QMapExecutors, QMapOptions } from "./types"
 import { createUsageReader } from "./usage"
 import { readUnknownFields } from "./unknownFields"
@@ -49,15 +50,25 @@ export function qmap(this: QMapContext<any, any>, target: Nullable<string>, opti
     root, context: this, query, schema, errors, variables: options?.variables, getUsage: createUsageReader(root, query, schema)
   }
 
-  let unknownFields: string[] | undefined
+  return new Executors(context)
+}
 
-  return {
-    get unknownFields() {
-      return unknownFields ??= errors.length > 0 ? [] : readUnknownFields(schema, query, root.def.definitions)
-    },
-    apply: apply.bind(context) as any,
-    includes: includes.bind(context),
-    errors: errors.length > 0 ? errors : undefined,
+/** a getter in an object literal is defined in each call, and that costs more than compiling a short query */
+class Executors implements QMapExecutors {
+  readonly errors: string[] | undefined
+  readonly apply: QMapExecutors["apply"]
+  readonly includes: QMapExecutors["includes"]
+  private unknown: string[] | undefined
+
+  constructor(private context: ApplyContext) {
+    this.errors = context.errors.length > 0 ? context.errors : undefined
+    this.apply = apply.bind(context) as any
+    this.includes = includes.bind(context)
+  }
+
+  get unknownFields() {
+    const { schema, query, root } = this.context
+    return this.unknown ??= this.errors ? [] : readUnknownFields(schema, query, root.def.definitions)
   }
 }
 
