@@ -119,6 +119,26 @@ tests.
 
 The [typed client](./client) works with both.
 
+### Performance
+The time of each step, with the same query, schema and data in both:
+
+| | Go | TypeScript |
+|---|---|---|
+| Compile the query | 1.8 µs | 6.9 µs |
+| `includes` | 20 ns | 18 ns |
+| `apply` to an object | 1.1 µs | 0.6 µs |
+| `apply` to a list of 1 000 objects | 1.25 ms | 0.56 ms |
+| A complete request: compile, `includes` and `apply` to an object | 5.3 µs | 9.8 µs |
+
+- Go is faster with the small responses, and TypeScript with the long lists. In Go the data are structs, which are read with
+  reflection.
+- Go also uses all the cores in the same process: a complete request every 4.1 µs, or 1.3 µs with `GOGC=800`, because the
+  garbage collector runs less.
+- In both it's little compared with a query to a database, so choose by the language of your server.
+
+It was measured in an Apple M2 Pro of 12 cores, with Go 1.27 and Node.js 26. Repeat it in your computer with
+[`yarn bench`](https://github.com/gbenm/qmap/blob/main/spec/bench.cjs).
+
 ## What a query can do
 
 | Query | Result |

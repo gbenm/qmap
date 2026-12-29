@@ -44,6 +44,9 @@ yarn build
 Después de cambiar un motor ejecute también, con el build hecho, `yarn fuzz [semilla]`. Con queries aleatorias comprueba que
 Go y TypeScript dan lo mismo y que `includes` no omite nada. Si falla, agregue ese caso a `spec/cases.json`.
 
+`yarn bench` compara la velocidad de los dos con el mismo trabajo (`spec/bench.cjs` y `go/bench_test.go`). Si cambia mucho,
+actualice la tabla de `docs/docs/intro.mdx` y la del README.
+
 ## Dónde está cada cosa
 Las piezas tienen el mismo nombre y la misma responsabilidad en los dos motores:
 
