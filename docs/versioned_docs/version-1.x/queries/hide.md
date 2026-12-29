@@ -3,12 +3,10 @@ sidebar_position: 11
 ---
 
 # Hide nodes
-No tienen efecto sobre el resultado y el índice, su único propósito es
-servir para tener queries para reutilizar.
+They don't affect the result or the index, their only purpose is to have queries to reuse.
 
-## Notación
-Se antepone `~` al nombre, **no es válido utilizar `""`** para nombrar
-estos nodos.
+## Notation
+Start the name with `~`. **`""` isn't valid** for the name of these nodes.
 
 ```javascript
 const query = `{
@@ -21,5 +19,5 @@ const query = `{
 }`
 ```
 :::note
-En el ejemplo se utiliza [spread](./spread)
+The example uses [spread](./spread).
 :::

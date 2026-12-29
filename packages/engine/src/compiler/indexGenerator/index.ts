@@ -151,7 +151,6 @@ class UsageReader {
 export function getUsage(definitions: QueryNode[], output = everything, keepUseless = false): Usage {
   let functions = new Set<FunctionQueryNode>()
 
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const reader = new UsageReader(keepUseless, functions)
     reader.readBlock(definitions, output, reader.input)

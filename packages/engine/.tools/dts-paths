@@ -1,0 +1,16 @@
+#!/usr/bin/env node
+// TypeScript keeps the "@qmap/*" alias in the .d.ts files, and who installs the package doesn't have it
+const fs = require("node:fs")
+const path = require("node:path")
+
+const dist = path.join(__dirname, "../dist")
+
+fs.readdirSync(dist, { recursive: true }).filter((file) => file.endsWith(".d.ts")).forEach((name) => {
+  const file = path.join(dist, name)
+  const root = path.relative(path.dirname(file), dist) || "."
+
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/"@qmap\/([^"]+)"/g, (_, target) => {
+    const relative = path.posix.join(root, target)
+    return `"${relative.startsWith(".") ? relative : `./${relative}`}"`
+  }))
+})

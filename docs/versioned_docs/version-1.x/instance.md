@@ -2,9 +2,8 @@
 sidebar_position: 3
 ---
 
-# La instancia
-Es devuelta por `qmapCreator` y se encarga de compilar la
-query y devolver funciones de ayuda.
+# The instance
+`qmapCreator` returns it. It compiles the query and returns helper functions.
 
 ## Args
 ```javascript
@@ -13,22 +12,18 @@ function qmap(query, options) {
 }
 ```
 ### `query`
-Es el string que representa su query, también es posible pasar
-`null` y `undefined` que representan que no se hará ninguna
-transformación (`""`, `"{}"` también representan lo mismo)
+The string with your query. It can also be `null` or `undefined`, which mean no transformation (like `""` and `"{}"`).
 
 ### `options`
-Es un objeto opcional que permite definir el `schema` y las `variables` por default
-(ambos pueden ser sobreescritos), **schema** le hace saber a la función cuál de los
-[schemas](./create-instance#schemas) debe utilizar para filtrar la información
-y **variables** sirven para dar valores a las variables en las [funciones](./queries/functions).
+An optional object with the default `schema` and `variables` (you can override both). **schema** says which of the
+[schemas](./create-instance#schemas) filters the information, and **variables** has the values of the variables of the
+[functions](./queries/functions).
 
-:::caution Importante
-Si sobreescribe el `schema` en la función `apply` debe sobreescribirlo en la función
-`includes`, ya que sino van a diferir en comportamiento.
+:::caution Important
+If you override the `schema` in `apply`, override it in `includes` too, otherwise they will work differently.
 :::
 
-## Al ejecutar
+## Result
 ```javascript
 const qmap = qmapCreator()
 
@@ -44,28 +39,20 @@ const { errors, apply, includes } = qmap(`{
 })
 ```
 
-La ejecución de la función de compilación devuelve
-un objeto que contiene: `errors`, `apply` e `includes`.
+The function returns an object with `errors`, `apply` and `includes`.
 
 ### `errors`
-Es un array con los errores al compilar la query, es `undefined` si no hay errores.
+An array with the errors of the query, or `undefined` if there are none.
 ```javascript
 import { qmapCreator } from "@qmap/engine"
 const qmap = qmapCreator()
 const { errors } = qmap("{ id, name }")
 ```
 ### `includes`
-Es una función que permite comprobar si el `path`
-(dónde está alojado un objeto dentro del JSON)
-se debe agregar. Respeta a los `schemas` y a las
-`queries` de `qmapCreator`, por lo que no importa si
-está en la query que se compiló con la función `qmap`,
-si el schema o la query no lo tienen,
-el resultado será `false`. Existe un segundo
-parámetro (opcional) que sirve para sobreescribir
-el schema, si en `apply` declara nuevamente el
-`schema` asegurese de sobreescribirlo también en
-`includes`.
+Tells you if the `path` (where a value is in the JSON) should be added. It respects the `schemas` and `queries` of
+`qmapCreator`: if the schema or the predefined query don't have the field, the result is `false`, even if the query asks
+for it. The optional second parameter overrides the schema. If you override the `schema` in `apply`, do it in `includes`
+too.
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -79,8 +66,7 @@ const { includes } = qmap(`{
     }
 }`)
 
-// se necesita un array que representa el camino hacia lo
-// que se pregunta
+// an array with the path of the field
 includes(["product"]) // true
 includes(["product", "provider"]) // true
 includes(["product", "provider", "account"]) // true
@@ -88,29 +74,21 @@ includes(["product", "provider", "id"]) // false
 ```
 
 :::info
-`includes` utiliza un índice que se genera en compilación,
-si se tiene `schemas` o `queries` se realiza la búsqueda
-primero en el indice de `schemas`, luego en el de `queries`
-y por último sobre la query actual.
+`includes` uses an index created when the query is compiled. If there are `schemas` or `queries`, it looks first in the
+index of the schema, then in the one of the predefined query, and at the end in the one of the current query.
 :::
 
 :::note
-La intención de esta función es que se puedan realizar
-operaciones de forma condicional, por ejemplo agregar
-un join si es necesario (ayuda a cambiar el enfoque
-en el caso de tener diferentes niveles de acceso a la información).
+Use this function to do work only when it's needed, for example to add a join. It changes the approach when there are
+many levels of access to the information.
 :::
 
 ### `apply`
-Es la función que trasforma el JSON, recibe como
-primer argumento el JSON objetivo, y como segundo (opcional)
-las opciones, que es el objeto dónde se pueden agregar las
-variables, sobreescribir el `schema` (cuidado con
-sobreescribir el schema, asegúrese de hacerlo en ambos, `apply` e `includes`)
-e indicar en dónde se debe aplicar las transformaciones.
+Transforms the JSON. The first argument is the JSON, and the second one (optional) has the options: the variables, the
+`schema` to override (do it in both, `apply` and `includes`) and where to apply the transformations.
 
 :::note
-Las variables pueden tener cualquier tipo de dato.
+The variables can have any type of data.
 :::
 
 ```javascript
@@ -156,9 +134,8 @@ const otherResult = apply(input, {
 ```
 
 #### `over` option
-Es un arreglo de strings que indican el path para
-llegar al lugar dónde se deben aplicar las transformaciones,
-por ejemplo `["request", "data"]` se aplica a `input.request.data`
+An array of strings with the path of the value to transform. For example, `["request", "data"]` applies the query to
+`input.request.data`.
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"

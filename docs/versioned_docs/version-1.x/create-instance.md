@@ -2,10 +2,9 @@
 sidebar_position: 2
 ---
 
-# Creación de instancias QMAP
+# Create an instance
 
-`qmapCreator` recibe opcionalmente un objeto que permite extender
-las capacidades de la instancia.
+`qmapCreator` receives an optional object to extend what the instance can do.
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -20,11 +19,10 @@ const qmap = qmapCreator({
 })
 ```
 
-## Opciones
+## Options
 
 ### `functions`
-Aquí es dónde se declaran las funciones que tiene disponible la
-query.
+The functions that the query can use.
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -35,31 +33,23 @@ const qmap = qmapCreator({
     }
 })
 ```
-Luego se puede utilizar de la siguiente forma:
+Then use it like this:
 ```javascript
 const query = `{
     upperCase(name)
 }`
 ```
 
-:::caution Función no declarada
-Si no se declara la función, será un error en runtime
-para su aplicación (a menos que esté declarada en algún padre
-al hacer uso de [extends](#extends))
+:::caution Undeclared function
+If the function isn't declared, your application gets an error at runtime (unless a parent declares it, see
+[extends](#extends)).
 :::
 
 ### `schemas`
-Al tener un servicio que cuenta con varios niveles de
-autorización se puede incurrir en tener condicionales para
-seleccionar que datos se deben incluir según el rol, lo que
-significa que si se agrega un nuevo rol habrá que cambiar
-el código interno del endpoint, **qmap** tiene como propósito
-no enfocarse en que información tiene que poder consultar cada
-usuario, sino en que es lo que se quiere, por lo que los
-condicionales pueden cambiar su enfoque de **"el rol tiene
-acceso a"**, a **"se van incluir en lo consultado?"**,
-la librería se encarga de filtrar la información según lo
-declarado (véase [función includes](./instance/#includes)).
+A service with many authorization levels can end with conditionals that choose the data for each role, so a new role
+means changing the code of the endpoint. With **qmap** the question isn't what each user can see, but what the query
+wants: the conditionals change from **"does the role have access to this?"** to **"is this included in the query?"**.
+The library filters the information with what you declare (see [includes](./instance#includes)).
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -82,24 +72,21 @@ const qmap = qmapCreator({
 ```
 
 :::info `{}`
-Es importante no olvidar las llaves que envuelven los `schemas`
+Don't forget the braces around the `schemas`.
 :::
 
-En este ejemplo el administrador puede consultar
-toda la información en **transaction**, **product** y **provider**
-sin embargo, el cliente puede ver únicamente **transaction** y
-**product**, además que se le restringe que información puede consultar,
-**transaction** se limita a **description, amount y date**, y del **product**
-únicamente a **name**.
+In this example the administrator can query everything in **transaction**, **product** and **provider**. The client only
+sees **transaction** and **product**, and not all their fields: **description, amount and date** of **transaction**, and
+**name** of **product**.
 
-Se puede seleccionar el `schema` al compilar la query:
+Choose the `schema` when you compile the query:
 ```javascript
 qmap(query, {
     schema: "admin"
 })
 ```
 
-Si tiene trozos repetidos puede reutilizarlos usando `spread`:
+Use `spread` to reuse the repeated parts:
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -118,18 +105,12 @@ const qmap = qmapCreator({
 })
 ```
 
-En lo anterior el cliente tiene acceso total a **transaction** y
-**product**, como el administrador también los tiene simplemente
-se puede utilizar el operador `spread` para copiar lo que ya se definió
-antes (debe estar declarado antes). Algo que por
-el momento no se ha mencionado, pero es importante, es que
-el `spread` funciona únicamente en el scope de la query (el string)
-por lo que aunque se use `extends` no podrá utilizarlo con los
-`schemas` o `queries` del qmap padre.
+Here the client has full access to **transaction** and **product**. The administrator has them too, so the `spread`
+operator copies what was already defined (it must be declared before). `spread` only works in the scope of the query (the
+string), so even with `extends` it can't use the `schemas` or `queries` of the parent.
 
 ### `queries`
-Permite predefinir manipulaciones del JSON que pueden ser modificadas
-por medio de la query que se manda a ejecutar.
+Predefined transformations of the JSON, which the query of the client can modify.
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -145,23 +126,21 @@ const qmap = qmapCreator({
 ```
 
 :::info `{}`
-Es importante no olvidar las llaves que envuelven las `queries`
+Don't forget the braces around the `queries`.
 :::
 
-Las queries compiladas con la función `qmap` podrá hacer
-uso del nombre `compact_transaction` para referirse a dicha
-query.
+The queries compiled with the function `qmap` can use the name `compact_transaction`.
 
 ```javascript
 qmap("compact_transaction")
-// es equivalente
+// it's equivalent to
 qmap(`{
     description: transaction.description,
     amount: transaction.amount,
 }`)
 ```
 
-Para aplicar transformaciones sobre la query:
+To transform the result of the predefined query:
 ```javascript
 qmap(`compact_transaction {
     description
@@ -169,10 +148,8 @@ qmap(`compact_transaction {
 ```
 
 ### `extends`
-Permite reutilizar `functions`, `queries` y `schemas` de
-otras instancias ya creadas. Lo definido en la instancia
-actual, sobreescribe el comportamiento de las anteriores
-(únicamente para la nueva instacia).
+Reuses the `functions`, `queries` and `schemas` of other instances. What the current instance defines replaces what it
+inherits (only for the new instance).
 
 ```javascript
 import { qmapCreator } from "@qmap/engine"
@@ -195,9 +172,9 @@ const qmap = qmapCreator({
   extends: qmapCommon,
   schemas: `{
     admin {
-      ... // puede consultar todo
-      // también podría no definirlo
-    },,
+      ... // can query everything
+      // not defining it is also possible
+    },
     client {
       name,
       price
@@ -206,7 +183,7 @@ const qmap = qmapCreator({
 })
 ```
 
-Por lo que lo siguiente es válido:
+So this is valid:
 ```javascript
 qmap(`{
     concat(name, id)
@@ -214,21 +191,17 @@ qmap(`{
 ```
 
 :::note
-`qmapCreator` compila la query de `schemas` y `queries`
-al ejecutarse (es decir que la instancia devuelta para
-ejecutar queries ya no las vuelve a compilar)
-por lo que dejar la llamada a `qmapCreator` en
-dónde no se vuelva a ejecutar será una buena elección.
+`qmapCreator` compiles the `schemas` and the `queries` when you call it, and the instance doesn't compile them again. So
+call `qmapCreator` where it only runs once.
 :::
 
 ### `mode`
-Se refiere a como debe operar la instancia y sus hijos (si no es sobreescrito)
-- `"only-cache"` al usar `apply` si el valor no existe en el cache, se lanzará
-una excepción
-- `"normal"` **(por defecto)** utiliza el cache si el valor se encuentra, en otro
- caso compila y guarda, si existe un cache, de otro modo funciona al igual que `compiler`
-- `"compiler"` siempre compila la query
+How the instance and its children work (they can override it):
+- `"only-cache"` throws an error if the query isn't in the cache
+- `"normal"` **(default)** uses the cache if it has the query, otherwise it compiles the query and saves it. Without a
+  cache it works like `"compiler"`
+- `"compiler"` always compiles the query
 
 ### `cache`
-Recibe el cache (de tipo `CacheStore`) que se va utilizar en la instancia actual y sus
-hijos (si no es sobreescrito) véase [compiler cache](./cache)
+The cache (a `CacheStore`) for the current instance and its children (they can override it), see
+[compiler cache](./cache).

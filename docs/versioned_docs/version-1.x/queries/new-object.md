@@ -4,11 +4,10 @@ sidebar_position: 7
 
 # New object
 
-Permite definir una agrupación de queries y nombrarla.
+Defines a group of queries and gives it a name.
 
-## Notación
-Se agrega un [rename](./rename) al inicio y luego unas
-llaves `{}` que contienen las queries.
+## Notation
+Start with a [rename](./rename), and then the queries inside braces `{}`.
 
 ```javascript
 const query = `{
@@ -19,8 +18,8 @@ const query = `{
 }`
 ```
 
-## Ejemplo
-Considerando lo siguiente:
+## Example
+With this input:
 
 ```javascript
 const input = {
@@ -30,7 +29,7 @@ const input = {
 }
 ```
 
-Aplicando esta query:
+And this query:
 
 ```javascript
 const query = `{
@@ -42,12 +41,12 @@ const query = `{
 }`
 ```
 
-Se obtiene esto:
+The result is:
 
 ```javascript
 const result = {
     id: 1920,
-    produt: {
+    product: {
         id: 200,
         name: "My Product"
     }
@@ -55,9 +54,7 @@ const result = {
 ```
 
 :::info
-El scope de `new object` es el mismo que el de dónde se define, por lo que para el
-índice es lo mismo que si se hubieran definido en el mismo objeto.
-`includes(["tid"])`, `includes(["product_id"])`, `includes(["product_name"])`, serán
-verdadero, mientras que `includes(["product"])` es falso ya que simplemente se hizo
-una agrupación con ese nombre, más no se consultó `product` de la entrada.
+The scope of `new object` is the same as where it's defined, so for the index it's like defining the queries in the same
+object. `includes(["tid"])`, `includes(["product_id"])` and `includes(["product_name"])` are `true`, but
+`includes(["product"])` is `false`: it's only the name of the group, the query doesn't ask for `product` of the input.
 :::

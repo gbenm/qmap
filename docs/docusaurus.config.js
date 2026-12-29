@@ -1,10 +1,7 @@
-/* eslint-disable no-undef */
-/* eslint-disable @typescript-eslint/no-var-requires */
 // @ts-check
 // Note: type annotations allow type checking and IDEs autocompletion
 
-const lightCodeTheme = require("prism-react-renderer/themes/github")
-const darkCodeTheme = require("prism-react-renderer/themes/dracula")
+const { themes } = require("prism-react-renderer")
 const githubURL = "https://github.com/gbenm/qmap"
 
 /** @type {import("@docusaurus/types").Config} */
@@ -15,7 +12,9 @@ const config = {
   baseUrl: "/qmap/",
   trailingSlash: false,
   onBrokenLinks: "throw",
-  onBrokenMarkdownLinks: "warn",
+  markdown: {
+    hooks: { onBrokenMarkdownLinks: "throw" },
+  },
   favicon: "img/favicon.ico",
 
   // GitHub pages deployment config.
@@ -48,6 +47,7 @@ const config = {
             "1.x": { label: "1.x", banner: "unmaintained" },
           },
         },
+        blog: false,
         theme: {
           customCss: require.resolve("./src/css/custom.css"),
         },
@@ -120,8 +120,8 @@ const config = {
         copyright: `Copyright © ${new Date().getFullYear()}. Built with Docusaurus.`,
       },
       prism: {
-        theme: lightCodeTheme,
-        darkTheme: darkCodeTheme,
+        theme: themes.github,
+        darkTheme: themes.dracula,
       },
       colorMode: {
         defaultMode: "dark"

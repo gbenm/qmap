@@ -4,7 +4,6 @@ import { ComputeFn } from "@qmap/cache/types"
 import { Nullable } from "@qmap/utils/types"
 import { QMapQuery } from "../types"
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type QMapFunction = (...args: any[]) => any
 
 export type CacheStore = _CacheStore<any, ComputeFn<{ query: Nullable<string>, options?: CompilerConfig }, RootQueryNode>>

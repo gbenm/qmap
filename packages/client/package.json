@@ -32,7 +32,7 @@
     "test": "tsc && tsc -p test && node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "typescript": "^4.6.3"
+    "typescript": "^7.1.2"
   },
   "files": [
     "dist",

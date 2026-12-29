@@ -2,33 +2,28 @@
 sidebar_position: 4
 ---
 
-# Funciones
-Debe declararlas en el `qmapCreator`, luego de esto
-puede utilizar el nombre de la función dentro de la query,
-debe ser un identificador válido, no es permitido utilizar
-`""` para el nombre de las funciones.
+# Functions
+Declare them in `qmapCreator`, then use their name in the query. The name must be a valid identifier, `""` isn't allowed
+for the name of a function.
 
-## En general
+## In general
 
--   El nombre que toma la key en el resultado, es la concatenación de los
-    argumentos.
+-   The name of the key in the result joins the names of the arguments.
 
--   Las funciones se aplican sobre los valores en el JSON de entrada
-    (no sobre los valores incluidos en el resultado).
+-   The functions use the values of the input (not the values of the result).
     ```javascript
     const query = `{
         toString(id)
     }`
     ```
 
--   Se pueden componer
+-   They can be composed.
     ```javascript
     const query = `{
         upperCase(fullname(first_name, last_name)),
     }`
     ```
--   Pueden utilizar variables (no es permitido utilizar `""` para el nombre
-    de variables) estas se mandan através de `qmap` o `apply`
+-   They can use variables (`""` isn't allowed for the name of a variable). Send their values with `qmap` or `apply`.
     ```typescript
     const query = `{
         take(members, @quantity)
@@ -42,12 +37,10 @@ debe ser un identificador válido, no es permitido utilizar
     ```
 
 :::info
-Las variables se declaran con un `@` al inicio, seguido de un identificador.
-**No** puede usar comillas `""`
+The variables start with an `@`, followed by an identifier. They **can't** use quotes `""`.
 :::
 
--   Puede utilizar números, strings y booleans utilizando la notación `@{*}`
-    (únicamente es válido para las funciones).
+-   They can use numbers, strings and booleans with the notation `@{*}` (only valid in the functions).
     ```typescript
     const query = `{
         take(members, @{3}),
@@ -57,10 +50,8 @@ Las variables se declaran con un `@` al inicio, seguido de un identificador.
     qmap(query)
     ```
 
--   Pueden usarse dentro de la selección, sin embargo esto limita la información
-    que puede utilizar a la que existe dentro de la clave en el JSON
-    de entrada. También es permitido utilizar **selección** y
-    **acceso** como argumentos.
+-   They can be used in a selection, but then they only see the information of that key of the input. **select** and
+    **access** can also be arguments.
     ```javascript
     const query = `{
         product {
@@ -74,32 +65,22 @@ Las variables se declaran con un `@` al inicio, seguido de un identificador.
     }`
     ```
 
--   Queda en responsabilidad del desarrollador controlar
-    errores en las funciones, ya que la función `apply` podría
-    fallar, también se debe tener en cuenta que los argumentos
-    pueden ser `null`.
+-   The developer must handle the errors of the functions, because `apply` could fail. The arguments can be `null`.
 
--   No se transforma la salida de la función, es decir que
-    puede devolver `undefined` si lo desea.
+-   The output of the function isn't transformed, so it can return `undefined`.
 
--   Las funciones deben ser síncronas, pero podría ser útil
-    posteriormente agregar asíncronas.
+-   The functions must be synchronous.
 
 
-## Retorno de la función
-Se puede modificar el retorno de una función. Puede ser
-de útilidad cuándo tiene un enfoque de optimización o
-estético.
+## Return value of the function
+You can modify what a function returns, to make the query faster or easier to read.
 
 :::caution
-Las modificaciones al retorno de la función no
-afecta el [índice](../instance#includes).
+The changes to the return value don't affect the [index](../instance#includes).
 :::
 
-### Optimización
-Al ejecutar un select sobre un array este se aplica por
-cada elemento, por ejemplo si la función tiene el propósito
-de reducir la cantidad de elementos
+### Optimization
+A selection on an array is applied to each item. This matters if the function reduces the number of items, for example:
 
 ```javascript
 function execute(query) {
@@ -110,19 +91,19 @@ function execute(query) {
 
 execute(`{
     take(products { name }, @{10})
-}`) // 214.7 ms en promedio (300,000 items)
+}`) // 214.7 ms on average (300,000 items)
 
 // vs
 
 execute(`{
     take(products, @{10}) { name }
-}`) // 0.1 ms en promedio (300,000 items)
+}`) // 0.1 ms on average (300,000 items)
 ```
 
-Esto sucede porque no es lo mismo seleccionar el "name" de 300,000
-items y tomar 10 a tomar 10 de 300,000 y seleccionar sólo el "name".
+Selecting the "name" of 300,000 items and taking 10 isn't the same as taking 10 of 300,000 and selecting only their
+"name".
 
-### Estético
+### Style
 ```javascript
 const query = `{
     take(products { name, provider { name } }, @{10})
@@ -140,14 +121,11 @@ const query2 = `{
 }`
 ```
 
-### Forzar modificación del índice
-El problema radica en que las operaciones sobre el retorno de
-la función no afectan el [índice](../instance#includes) (el que le
-permite saber si se debe incluir la información), por lo que resulta
-incluyendo todo.
+### Change the index
+The operations on the return value don't affect the [index](../instance#includes) (which tells you if the information
+should be included), so everything is included.
 
-Para poder evitar incluir todo en el índice se puede utilizar [index select](./index-select),
-lo que permite conservar aún la optimización.
+To avoid it, use [index select](./index-select), which keeps the optimization.
 
 ```javascript
 const query = `{
@@ -157,45 +135,39 @@ const query = `{
 }`
 ```
 
-Se puede volver más legible utilizando [on result](./onresult)
+[on result](./onresult) can make it easier to read:
 
 
 ```javascript
 const query = `{
-    producs #{ name },
+    products #{ name },
     products: take(%{products}, @{2}) {
         name
     }
 }`
 ```
 
-En el ejemplo anterior no fue necesario remover
-el "extra" ya que al renombrar el resultado
-de `take` se está sobreescribiendo, si se agrega información
-temporal que no será sobreescrita, podría ser una opción
-utilizar [exclude](./exclude) para removerlo.
+In the previous example it wasn't necessary to remove the extra value, because the result of `take` replaces it. If you
+add temporary information that isn't replaced, use [exclude](./exclude) to remove it.
 
 ```javascript
 const query = `{
-    temp: producs #{ name },
+    temp: products #{ name },
     take(%{products}, @{2}) {
         name
     },
-    !temp // eliminado después del uso
+    !temp // removed after its use
 }`
 ```
 
 :::note
-Esto únicamente tiene sentido si se va utilizar el índice de esta selección para
-realizar una operación condicional, por ejemplo `provider` podría significar
-un join con la tabla de Proveedores si es que se usa una RDB
+This only makes sense if you use the index of this selection for a conditional operation. For example, `provider` could
+mean a join with the table of providers in a relational database.
 :::
 
-## Funciones map
-Por defecto las funciones toman el objeto, es decir
-que se ejecutaría una sola vez y como argumento tendría el array,
-para ejecutar la función por cada elemento debe llamar
-su función de esta manera:
+## Map functions
+By default a function receives the whole value, so it runs once and its argument is the array. To run the function for
+each item, call it like this:
 
 ```javascript
 const query = `{
@@ -214,18 +186,14 @@ const result = {
 }
 ```
 
-Al encerrar el argumento que es el array en `@[]` se indica
-que se debe aplicar a cada elemento (sólo puede haber uno de estos).
+`@[]` around the array means that the function is applied to each item (there can be only one).
 
 :::info
-Los demás argumentos deben ser valores globales, es decir,
-que estén en el scope de la clave en el JSON de entrada
-o bien ser variables. Aunque los demás valores sean
-arreglos serán tratados como argumentos únicos
+The other arguments must be global values, that is, in the scope of the key of the input, or variables. Even if they are
+arrays, they are a single argument.
 :::
 
-1. Puede utilizar la composición (se pueden componer funciones
-por elemento y normales):
+1. The functions can be composed (the ones for each item and the normal ones):
 
 ```javascript
 const query = `{
@@ -242,8 +210,7 @@ const result = {
 }
 ```
 
-Alternativamente se puede encerrar la función en `[]` para indicar
-que es una función map.
+You can also put the function inside `[]` to say that it's a map function.
 
 ```javascript
 const query = `{
@@ -263,6 +230,5 @@ const result = {
 ```
 
 :::info
-Con la notación `[]` se asume que el primer argumento es
-el array.
+With the notation `[]` the first argument must be the array.
 :::

@@ -4,13 +4,11 @@ sidebar_position: 5
 
 # On Result
 
-## Funcionamiento
-Permite realizar queries utilizando como input el estado actual
-del resultado. Pueden usarse para computo intermedio.
+## How it works
+Runs queries with the current state of the result as the input. Use it for intermediate values.
 
-## Notación
-Se envuelve en `%{}` la query que se quiere aplicar
-sobre el resultado actual.
+## Notation
+Put the query for the current result inside `%{}`.
 
 ```javascript
 const query = `{
@@ -19,5 +17,5 @@ const query = `{
 }`
 ```
 
-## Funciona con:
+## Works with:
 `functions`, `select`, `access`
