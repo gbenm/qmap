@@ -85,5 +85,6 @@ respond(200, apply(product))
 ## More
 - [Documentation](https://gbenm.github.io/qmap/docs/intro)
 - [Complete server in Go and TypeScript](https://gbenm.github.io/qmap/docs/server)
+- [Choose the fields of a tool in an MCP server, to use less context](https://gbenm.github.io/qmap/docs/mcp)
 - [Client for TypeScript](https://gbenm.github.io/qmap/docs/client)
 - [Migrate from version 1](https://gbenm.github.io/qmap/docs/migration-v2)

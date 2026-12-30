@@ -126,6 +126,13 @@ api("/products/:id", "{ nam }", { params: { id: 1 } })
 //                   ^ The field "nam" doesn't exist
 ```
 
+## Return fewer tokens from an MCP server
+An AI agent can also choose the fields. Add an optional argument to a tool of your MCP server, and the response uses less
+context. If a name is wrong, the agent knows which fields are available before you read the data.
+
+In [Kakeibo](https://gbenm.github.io/qmap/docs/mcp#a-real-case-kakeibo), a list of 2 000 transactions went from 824 kB to
+124 kB with `{ items { date, amount, merchant } }`. Read [how to add it](https://gbenm.github.io/qmap/docs/mcp).
+
 ## Why `QUERY` instead of `GET` or `POST`
 The HTTP method [`QUERY`](https://www.rfc-editor.org/rfc/rfc10008) (RFC 10008) fits qmap: it's safe, idempotent and
 cacheable like `GET`, but the query goes in the body like in `POST`.

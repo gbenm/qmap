@@ -42,6 +42,7 @@ var (
 )
 
 func findProduct(id string, withProvider bool) (any, error) { return nil, nil }
+func findTransactions(month string) (any, error) { return nil, nil }
 `
 
 var goBlock = regexp.MustCompile("(?s)```go\n(.*?)\n```")
