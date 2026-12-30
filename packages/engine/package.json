@@ -1,7 +1,7 @@
 {
   "name": "@qmap/engine",
   "version": "2.1.0",
-  "description": "Let the clients of a REST API choose the fields of the response",
+  "description": "Let the clients of a REST API, or the AI agents of an MCP server, choose the fields of the response",
   "author": "Josué Galeano",
   "license": "MIT",
   "repository": {
@@ -22,7 +22,11 @@
     "map",
     "filter",
     "schemas",
-    "validation"
+    "validation",
+    "query-language",
+    "rest-api",
+    "mcp",
+    "ai-agents"
   ],
   "main": "dist/engine/index.js",
   "types": "dist/engine/index.d.ts",

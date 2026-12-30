@@ -1,5 +1,6 @@
 ---
 sidebar_position: 1
+description: qmap is a query language for JSON. The clients of a REST API or the AI agents of an MCP server choose the fields of the response. Engines for Go and TypeScript.
 ---
 # Intro
 
@@ -186,3 +187,6 @@ With TypeScript, the [client](./client) does it for you and knows the type of th
 ```text
 Read https://gbenm.github.io/qmap/llms.txt before you write a query of qmap.
 ```
+
+If you have an MCP server, the agent can also choose the fields of a tool to use less context. See
+[how to add it](./mcp), with a real case where the response is 85 % smaller.

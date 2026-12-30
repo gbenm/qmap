@@ -32,8 +32,8 @@ export default function Home(): React.JSX.Element {
   const {siteConfig} = useDocusaurusContext()
   return (
     <Layout
-      title={siteConfig.title}
-      description={siteConfig.tagline}>
+      title="Choose the fields of a JSON response"
+      description="A query language for REST APIs and MCP servers. The client or the AI agent chooses the fields, the server sets the limits. For Go and TypeScript.">
       <HomepageHeader />
       <main>
         <HomepageFeatures />
